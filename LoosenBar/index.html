@@ -1,0 +1,2381 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LoosenBar · Mac 菜单栏拉伸提醒插件</title>
+  <meta name="description" content="LoosenBar 是一款 macOS 菜单栏拉伸提醒插件。坐久了，跟着灵动岛里的动画伸个懒腰。还想再忙一会儿？点 +5m，五分钟后再提醒你。" />
+  <meta name="theme-color" content="#f6f8fc" />
+  <style>
+    /* =========================================================================
+       LoosenBar 0.11.0 — Site palette
+       ========================================================================= */
+    :root {
+      --canvas: #f6f8fc;
+      --surface: #fff;
+      --elevated: #e8eef7;
+      --hairline: #dce3ed;
+      --ink: #101723;
+      --muted: #536279;
+      --accent: #0969db;
+      --accent-ink: #fff;
+      --accent-soft: #e2efff;
+      --radius-card: 12px;
+      --radius-ctl: 8px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--canvas);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.6;
+    }
+
+    body {
+      background-color: var(--canvas);
+      color: var(--ink);
+      overflow-x: hidden;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1216px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* =========================================================================
+       Sticky Header
+       ========================================================================= */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      background: rgba(255,255,255,.9);
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 62px;
+      gap: 20px;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      font-size: 13.5px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .nav-links a {
+      transition: color 180ms ease;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .lang-switch {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: 999px;
+      background: var(--canvas);
+      gap: 2px;
+    }
+
+    .lang-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .lang-btn.active {
+      background: var(--elevated);
+      color: var(--ink);
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      background: var(--accent);
+      color: var(--accent-ink);
+      font-size: 13.5px;
+      font-weight: 600;
+      padding: 9px 18px;
+      border-radius: 999px;
+      border: 0;
+      cursor: pointer;
+      transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), filter 180ms ease;
+    }
+
+    .btn-primary[aria-disabled="true"] { cursor: default; white-space: nowrap; }
+    .btn-primary:not([aria-disabled="true"]):hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    /* Brand and product demo */
+    .brand-wordmark { display: block; width: 108px; height: auto; }
+    .origin-steps .brand-wordmark { width: 64px; margin-top: 4px; }
+    .footer-inner .brand-wordmark { width: 86px; }
+    .brand-link { gap: 4px; }
+    .brand-mark { width: 33px; height: 33px; }
+    button { color: inherit; font: inherit; cursor: pointer; }
+    :focus-visible { outline: 3px solid #3686ef; outline-offset: 4px; }
+    #top { scroll-margin-top: 64px; }
+    .hero {
+      background: radial-gradient(ellipse at 50% 74%, #d6eaff 0, transparent 66%),
+        linear-gradient(#fff, #f1f6fd);
+      padding: clamp(22px, 3.2vh, 40px) 0 44px;
+    }
+    .hero-grid { text-align: center; }
+    .hero-brand, .hero-badge-row, .hero-cta-row { justify-content: center; }
+    .hero-copy { margin-bottom: 22px; }
+    .origin-grid {
+      display: grid;
+      grid-template-columns: 40% 58%;
+      gap: 2%;
+      align-items: center;
+    }
+
+    .hero-badge-row, .hero-brand, .hero-cta-row, .demo-controls, .demo-tabs {
+      display: flex;
+      align-items: center;
+    }
+
+    .hero-badge-row {
+      gap: 9px;
+      font-weight: 550;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .hero-badge-row::before {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 0 4px var(--accent-soft);
+      margin-left: 4px;
+    }
+    .hero-brand {
+      flex-direction: column;
+      gap: clamp(12px, 1.8vh, 18px);
+      font-size: clamp(54px, min(16vw, 8.5vh), 82px);
+      margin: 16px auto 20px;
+    }
+    .hero-brand h1 { width: min(100%, 4.35em); font-size: 1em; }
+    .hero-brand .brand-wordmark { width: 100%; }
+    .app-icon {
+      display: grid;
+      place-items: center;
+      width: 1em;
+      height: 1em;
+      color: white;
+      --ink: white;
+      --accent: #2793ff;
+      background: linear-gradient(145deg, #333844, #080a10 72%);
+      border-radius: 23%;
+      box-shadow: inset 0 1px 3px #ffffff70, 0 6px 12px #1a2b4824;
+    }
+    .app-icon svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      stroke: none;
+      transform-origin: center;
+      animation: turn 6s ease-in-out infinite;
+    }
+    @keyframes turn {
+      0%, 35%, 100% { transform: none; }
+      9% { transform: rotate(-19deg); }
+      19% { transform: rotate(6deg); }
+      26% { transform: rotate(-2deg); }
+    }
+
+    .hero-slogan {
+      font-size: clamp(23px, 2.2vw, 31px);
+      font-weight: 650;
+      line-height: 1.3;
+      letter-spacing: -.025em;
+    }
+    .hero-desc {
+      font-size: clamp(15px, 1.23vw, 17px);
+      max-width: 42em;
+      line-height: 1.7;
+      margin: 8px auto 0;
+      color: var(--muted);
+      text-wrap: balance;
+    }
+    .hero-cta-row { gap: 24px; margin-top: 24px; }
+    .hero-cta-row .btn-primary { padding: 13px 22px; font-size: 15px; }
+    .privacy-link { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+    .privacy-link:hover { color: var(--accent); }
+
+    /* The bezel and notch remain visible as the island retracts. */
+    .macbook {
+      position: relative;
+      container-type: inline-size;
+      width: 100%;
+      max-width: clamp(535px, 78vh, 730px);
+      margin: 0 auto;
+    }
+    .macbook::before {
+      content: "";
+      position: absolute;
+      bottom: -.5%;
+      left: 3%;
+      width: 94%;
+      height: 3%;
+      border-radius: 50%;
+      background: #101f3c69;
+      filter: blur(6px);
+    }
+    .lid {
+      width: 86%;
+      margin: auto;
+      border-radius: 2.6cqw 2.6cqw .7cqw .7cqw;
+      background: #08090b;
+      padding: 1.25% 1.25% 2%;
+      box-shadow: inset 0 0 0 1px #686e77, inset 0 0 0 2px #c1c5ce, 0 14px 32px #16376525;
+    }
+    .screen, .island-stage {
+      background: #94beff url('assets/alpine.svg') center / cover;
+      position: relative;
+      overflow: hidden;
+    }
+    .screen {
+      aspect-ratio: 1.6;
+      border-radius: 1.45cqw 1.45cqw .3cqw .3cqw;
+    }
+    .mac-base {
+      height: 2.1cqw;
+      border-radius: .3cqw .3cqw 5cqw 5cqw / .3cqw .3cqw 2cqw 2cqw;
+      background: linear-gradient(#fff7,transparent 16%,#2224 54%,#0008 98%),
+        linear-gradient(90deg,#555d68,#eee 1%,#8b929d 2%,#c9cfd6 5%,#f2f3f6 48%,#c9cfd6 95%,#8b929d 98%,#eee 99%,#555d68);
+      position: relative;
+      box-shadow: 0 1px 1px #15182180;
+    }
+    .mac-base::after {
+      content: "";
+      display: block;
+      width: 15%;
+      height: 46%;
+      margin: auto;
+      background: linear-gradient(90deg,#6b7079,#c1c6cf 9%,#bec4cc 90%,#6b7079);
+      border-radius: 0 0 1cqw 1cqw;
+    }
+    .system-bar {
+      position: absolute;
+      inset: 0 0 auto;
+      height: 5.8%;
+      display: flex;
+      align-items: center;
+      padding: 0 1.5%;
+      gap: 1.3cqw;
+      font-weight: 550;
+      color: #fff;
+      background: #27479847;
+      font-size: 1.45cqw;
+    }
+    .system-bar svg { height: 1.8cqw; width: auto; }
+    .system-bar .wifi { margin-left: auto; }
+    .notch {
+      position: absolute;
+      left: 39%;
+      width: 22%;
+      height: 5.8%;
+      background: #090a0c;
+      border-radius: 0 0 1cqw 1cqw;
+    }
+    .camera {
+      position: absolute;
+      left: calc(50% - .46cqw);
+      top: 2%;
+      width: .92cqw;
+      height: .92cqw;
+      background: radial-gradient(circle at 60% 40%, #3a5384, #0b1022 48%, #1c2027);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    /* The two interactive islands share the same controls at different scales. */
+    :root {
+      --player-bg: #0a0a0c;
+      --highlight: #218bff;
+    }
+    .player {
+      container-type: inline-size;
+      position: relative;
+      color: white;
+      filter: drop-shadow(0 12px 15px #12214550);
+    }
+    .live-island { width: 47.2%; margin: auto; }
+    .player-body {
+      background: var(--player-bg);
+      border-radius: 0 0 6cqw 6cqw;
+      padding: 10.5cqw 3.5cqw 0;
+      transition: background-color .25s;
+    }
+    .player-body::before, .player-body::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      width: 5cqw;
+      height: 5cqw;
+    }
+    .player-body::before {
+      right: 100%;
+      background: radial-gradient(circle at left bottom, transparent 68%, var(--player-bg) 71%);
+    }
+    .player-body::after {
+      left: 100%;
+      background: radial-gradient(circle at right bottom, transparent 68%, var(--player-bg) 71%);
+    }
+    .player button {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      place-items: center;
+      background: transparent;
+      color: inherit;
+      border: 0;
+      border-radius: 50%;
+    }
+    .player img, .player canvas, .player svg { min-width: 0; }
+    .player button:focus-visible { outline-color: white; outline-offset: 1px; }
+    .player button:hover { filter: brightness(1.18); }
+    .transport-head, .transport, .track, .focus-panel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .transport-head {
+      position: relative;
+      height: 9cqw;
+      font-size: 4.35cqw;
+    }
+    .move-title, .quick-title { display: flex; gap: 1.5cqw; align-items: center; }
+    .move-title[data-side]::after {
+      content: attr(data-side);
+      background: #ffffff20;
+      font-size: 3cqw;
+      border-radius: 50%;
+      width: 5cqw;
+      line-height: 5cqw;
+      text-align: center;
+    }
+    .player .snooze {
+      position: absolute;
+      left: 0;
+      width: 15cqw;
+      height: 8cqw;
+      font: 650 3.8cqw/1 -apple-system, sans-serif;
+      border-radius: 6cqw;
+      background: #ffffff17;
+      color: #fff;
+    }
+    .player .snooze:hover, .player .skip:hover, .player .pick:hover { background: var(--highlight); }
+    .player .dismiss {
+      position: absolute;
+      right: 0;
+      width: 6.7cqw;
+      height: 6.7cqw;
+      background: #ff453a;
+      font: 600 5cqw/1 Arial, sans-serif;
+    }
+    .guide {
+      height: 67cqw;
+      padding-top: 2cqw;
+      overflow: hidden;
+      transition: height .5s cubic-bezier(.22,.85,.25,1);
+    }
+    .film {
+      height: 53cqw;
+      background: #bdbdbd;
+      display: grid;
+      place-items: center;
+      border-radius: 4cqw;
+      overflow: hidden;
+    }
+    .film :is(img,canvas) {
+      grid-area: 1 / 1;
+      width: 53cqw;
+      height: 53cqw;
+      filter: grayscale(1) brightness(.74);
+    }
+    .film canvas, .paused .film img { display: none; }
+    .paused .film canvas { display: block; }
+    .cue {
+      display: grid;
+      place-items: center;
+      height: 12cqw;
+      text-align: center;
+      color: #fffc;
+      font-size: 3.6cqw;
+      font-weight: 550;
+      line-height: 1.3;
+    }
+    .transport, .track { gap: 1.6cqw; }
+    .transport { height: 11cqw; }
+    .player .skip {
+      background: #ffffff19;
+      height: 9cqw;
+      width: 9cqw;
+    }
+    .skip svg { width: 56%; fill: currentColor; }
+    .demo-timer { width: 33cqw; }
+    .demo-timer svg { width: 100%; }
+    .demo-timer text { font: bold 26px -apple-system, sans-serif; font-variant-numeric: tabular-nums; }
+    .timer-ring { stroke: var(--highlight); transition: stroke-dashoffset 1s linear; }
+    .demo-timer .play-symbol { fill: var(--highlight); }
+    .paused .timer-ring { transition: none; }
+    .player .pick {
+      width: 8.6cqw;
+      height: 8.6cqw;
+      border: .8cqw solid transparent;
+      background: #aaa;
+      overflow: hidden;
+      opacity: .75;
+    }
+    .pick canvas { width: 100%; filter: grayscale(1) brightness(.8); }
+    .player .pick.past { border-color: var(--highlight); opacity: 1; }
+    .player .fold-island { width: 100%; height: 10cqw; color: #fffa; }
+    .fold-island svg { width: 5cqw; transition: transform .4s; }
+    .player[data-state="compact"] .guide { height: 2cqw; }
+    .player[data-state="compact"] .fold-island svg { transform: rotate(180deg); }
+    .player[data-state="closed"] .player-body,
+    .player[data-state="focus"] .stretch, .player:not([data-state="focus"]) .focus-panel,
+    .live-island :is(.quick-title, .quick-hint) { display: none; }
+    .focus-panel { gap: 4cqw; padding: 2cqw 0 6cqw; font-size: 4cqw; }
+    .focus-time { font: 700 8cqw/1 -apple-system, sans-serif; color: var(--highlight); }
+    .focus-panel .resume {
+      padding: 2cqw 3cqw;
+      border-radius: 5cqw;
+      background: #ffffff21;
+      font-weight: 600;
+    }
+
+    /* Larger targets for the shortcuts example. */
+    .quick-island { width: min(286px, 79%); }
+    .quick-island .player-body { padding: 5cqw 5cqw 6cqw; }
+    .quick-island :is(.move-title,.cue,.track,.fold-island,.dismiss) { display: none; }
+    .quick-island .transport-head { height: 14cqw; justify-content: flex-start; gap: 4cqw; }
+    .quick-island .snooze {
+      position: static;
+      background: var(--highlight);
+      width: 23cqw;
+      height: 12cqw;
+      font-size: 6cqw;
+    }
+    .quick-hint { font-size: 5cqw; font-weight: 600; }
+    .quick-island .guide { height: 62cqw; padding-top: 4cqw; }
+    .quick-island .film, .quick-island .film :is(img,canvas) { height: 58cqw; }
+    .quick-island .film :is(img,canvas) { width: 58cqw; }
+    .quick-island .transport { justify-content: space-between; height: 15cqw; margin-top: 4cqw; }
+    .quick-island .skip { width: 15cqw; height: 15cqw; }
+    .quick-title { font-size: 5cqw; font-weight: 600; }
+    .quick-island .focus-panel { flex-direction: column; padding: 8cqw 0; font-size: 5cqw; }
+    .quick-island .focus-time { font-size: 13cqw; }
+    .player [hidden] { display: none; }
+    .demo-controls { margin-top: 22px; gap: 12px; justify-content: center; }
+    .demo-tabs, .playback {
+      background: #ffffffb3;
+      padding: 4px;
+      border: 1px solid #cfd9ea;
+      border-radius: 40px;
+      box-shadow: 0 2px 6px #1e468308;
+    }
+    .demo-tabs button, .playback {
+      font-size: 14px;
+      font-weight: 550;
+      color: #46566e;
+    }
+    .demo-tabs button {
+      background: transparent;
+      border: 0;
+      border-radius: 30px;
+      padding: 6px 20px;
+      transition: background-color .2s, color .2s;
+    }
+    .demo-tabs button[aria-pressed="true"] { color: white; background: #17202f; }
+    .playback { width: 44px; height: 44px; display: grid; place-items: center; }
+    .playback:hover, .demo-tabs button:not([aria-pressed="true"]):hover { color: var(--accent); }
+    .playback svg { width: 16px; }
+    .paused .pause-symbol, body:not(.paused) .play-symbol { display: none; }
+
+    /* Logo origin */
+    .origin { padding: 53px 0; background: #fff; }
+    .origin h2 { font-size: clamp(23px,2.1vw,29px); margin-bottom: 8px; letter-spacing: -.025em; }
+    .origin p { color: var(--muted); font-size: 15px; line-height: 1.8; max-width: 28em; text-wrap: pretty; }
+    .origin-steps {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-inline: 6%;
+    }
+    .origin-steps figure {
+      display: grid;
+      justify-items: center;
+      gap: 12px;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .origin-steps figure > svg { width: 64px; height: 64px; stroke: var(--ink); }
+    .origin-steps .app-icon { font-size: 64px; }
+    .origin-steps i {
+      width: 9%;
+      margin-bottom: 32px;
+      border-top: 1px dashed #a8b7cd;
+      position: relative;
+    }
+    .origin-steps i::after {
+      content: "";
+      position: absolute;
+      right: 0;
+      top: -4px;
+      width: 7px;
+      height: 7px;
+      border-top: 1px solid #a8b7cd;
+      border-right: 1px solid #a8b7cd;
+      transform: rotate(45deg);
+    }
+    .wrench { animation: turn 6s ease-in-out infinite; }
+    .seated, .standing { animation: lift 6s ease-in-out infinite; }
+    .seated { animation-delay: 1.15s; }
+    .standing { animation-delay: 2.3s; transform-origin: center bottom; }
+    .standing .arm-left, .standing .arm-right {
+      transform-origin: 32px 23px;
+      animation: reach 6s 2.3s ease-in-out infinite;
+    }
+    .standing .arm-left { --swing: -76deg; }
+    .standing .arm-right { --swing: 76deg; }
+    @keyframes reach {
+      0%, 33%, 100% { transform: rotate(var(--swing)); }
+      13%, 21% { transform: none; }
+    }
+    @keyframes lift {
+      0%, 28%, 100% { transform: none; }
+      12% { transform: translateY(-6px) scale(1.08); stroke: var(--accent); }
+    }
+    .paused :is(.origin-steps *, .app-icon svg) { animation-play-state: paused; }
+
+    /* =========================================================================
+       Shared Section Headers & Copyable Review Anchors
+       ========================================================================= */
+    section.block {
+      padding: 64px 0;
+      border-top: 1px solid var(--hairline);
+      scroll-margin-top: 72px;
+    }
+
+    section.block:target .section-title {
+      color: var(--ink);
+    }
+
+    .section-head-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+
+    .anchor-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease;
+    }
+
+    .anchor-chip:hover {
+      color: var(--ink);
+      border-color: var(--accent);
+    }
+
+    .anchor-chip.copied {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .section-title {
+      font-size: clamp(22px, 2.8vw, 30px);
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+      margin-bottom: 10px;
+    }
+
+    .section-lead {
+      text-wrap: pretty;
+      font-size: 15px;
+      color: var(--muted);
+      max-width: 72ch;
+      margin-bottom: 34px;
+    }
+
+    /* =========================================================================
+       Features Bento Grid + App Screenshots
+       ========================================================================= */
+    .bento-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .bento-card {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .bento-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .bento-card h3 {
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .bento-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.68;
+    }
+
+    .showcase-pair {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .shot-frame {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .shot-frame img {
+      width: 100%;
+      height: auto;
+      border-radius: calc(var(--radius-card) - 4px);
+      display: block;
+    }
+
+    .shot-caption {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .shot-caption strong {
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    /* =========================================================================
+       Dynamic Stretch Island Showcase (#island)
+       ========================================================================= */
+    .island-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .island-card {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .island-stage {
+      height: clamp(282px, 28vw, 340px);
+      border-top: 7px solid #090a0c;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+    }
+    .island-stage > img {
+      width: min(340px, 94%);
+      filter: drop-shadow(0 12px 16px #0a1d4640);
+    }
+    .island-stage.collapsed-stage > img { width: min(336.63px, 93.07%); }
+
+    .island-card-body {
+      padding: 18px 20px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .island-card-body h3 {
+      font-size: 15px;
+      font-weight: 650;
+    }
+
+    .island-card-body p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.65;
+    }
+
+    .island-specs {
+      margin-top: 16px;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .spec-pill {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 14px 16px;
+    }
+
+    .spec-pill-val {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 3px;
+    }
+
+    .spec-pill-val span {
+      color: var(--accent);
+    }
+
+    .spec-pill-label {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* =========================================================================
+       V0.12.0 Roadmap (#roadmap)
+       ========================================================================= */
+    .roadmap-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .roadmap-card {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .roadmap-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .roadmap-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--elevated);
+      color: var(--muted);
+    }
+
+    .roadmap-status.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .roadmap-card h3 {
+      font-size: 16px;
+      font-weight: 650;
+    }
+
+    .roadmap-card p {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.68;
+    }
+
+    /* =========================================================================
+       About / Support, Privacy Policy & Attribution
+       ========================================================================= */
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+
+    .doc-card {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 24px;
+    }
+
+    .doc-card h3 {
+      font-size: 16px;
+      font-weight: 650;
+      margin-bottom: 10px;
+    }
+
+    .doc-card p,
+    .doc-card li {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.72;
+    }
+
+    .doc-card ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .doc-card a.inline-link {
+      color: var(--accent);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .privacy-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .privacy-pill {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+    }
+
+    .privacy-pill-value {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .privacy-pill-label {
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .privacy-body {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .privacy-clause h3 {
+      font-size: 15px;
+      font-weight: 650;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    .privacy-clause p {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.75;
+    }
+
+    .privacy-meta {
+      padding-top: 14px;
+      border-top: 1px solid var(--hairline);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    /* Attribution & Built-in Exercise List */
+    .license-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .license-tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .exercise-details {
+      background: var(--surface);
+      border-radius: var(--radius-card);
+      padding: 18px 22px;
+    }
+
+    .exercise-details summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--ink);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .exercise-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .exercise-details summary::after {
+      content: "+";
+      font-size: 18px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .exercise-details[open] summary::after {
+      content: "−";
+    }
+
+    .routine-columns {
+      margin-top: 18px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hairline);
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .routine-col h4 {
+      font-size: 13px;
+      font-weight: 650;
+      color: var(--accent);
+      margin-bottom: 10px;
+    }
+
+    .routine-col ol {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .routine-col li {
+      font-size: 12.5px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .routine-col li strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    .routine-col li code {
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--hairline);
+      padding: 36px 0 48px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px;
+    }
+
+    .footer-links a:hover {
+      color: var(--ink);
+    }
+
+    /* =========================================================================
+       Responsive
+       ========================================================================= */
+    /* Desktop companion concept */
+    .roadmap-card.featured {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 27%;
+      align-items: center;
+      background: linear-gradient(118deg, #e6f1ff, #f1f6ff);
+      padding: 32px 40px;
+      gap: 6%;
+    }
+    .featured h3 { font-size: clamp(21px, 2.2vw, 29px); margin: 12px 0; }
+    .featured p { font-size: 15px; max-width: 40em; }
+    .featured .inline-link {
+      display: inline-block;
+      color: var(--accent);
+      font-weight: 600;
+      margin-top: 18px;
+      font-size: 14px;
+    }
+    .featured .inline-link:hover { text-decoration: underline; }
+    .roadmap-status { white-space: nowrap; }
+    .roadmap-card:not(.featured) { grid-column: 1 / -1; }
+    .hardware-art { display: flex; gap: 18px; align-items: center; justify-content: center; }
+    .device {
+      width: 91px;
+      padding: 9px;
+      border-radius: 13px;
+      background: linear-gradient(125deg, #ffae42, #ff7917);
+      box-shadow: inset 0 0 0 2px #ff9e3c, 1px 4px #cc5710, 0 13px 20px #31344730;
+      transform: rotate(-8deg);
+    }
+    .device + .device { transform: rotate(7deg); }
+    .device div {
+      background: #111e1b;
+      color: #81ffaa;
+      font: bold 13px/1.3 ui-monospace, monospace;
+      display: grid;
+      justify-items: center;
+      gap: 9px;
+      padding: 11px 0;
+      border-radius: 4px;
+    }
+    .device svg { width: 45px; height: 45px; stroke: currentColor; }
+    .device::after {
+      display: block;
+      content: "";
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      margin: 10px auto 1px;
+      box-shadow: inset 0 1px 3px #9f3c0a94, 0 1px 1px #ffc374;
+    }
+    /* Small, local skin preview in the personalization card. */
+    [data-skin="signal"] { --tone: #e84a1f; --base: #18191d; }
+    [data-skin="botanical"] { --tone: #d4a574; --base: #201d18; }
+    [data-skin="script"] { --tone: #ed3d8c; --base: #1d131c; }
+    [data-skin="orbit"] { --tone: #5edcf4; --base: #152049; }
+    .theme-sample {
+      background-color: var(--base);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-top: auto;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: radial-gradient(ellipse 60% 160% at 100% 0%, color-mix(in srgb, var(--tone) 20%, transparent), transparent), var(--base);
+      color: #fff;
+    }
+    .theme-mini { width: 26%; }
+    .theme-mini strong { display: block; font-size: 22px; line-height: 1.1; }
+    [data-skin="botanical"] .theme-mini strong { font-family: Georgia, serif; }
+    [data-skin="script"] .theme-mini strong { font-family: Georgia, serif; font-style: italic; }
+    [data-skin="orbit"] .theme-mini strong { font-family: ui-monospace, monospace; }
+    .mini-progress {
+      height: 3px;
+      margin-top: 7px;
+      border-radius: 4px;
+      background: linear-gradient(to right, var(--tone) 62%, #ffffff15 62%);
+    }
+    .theme-name { font-size: 13px; font-weight: 600; }
+    .theme-choices { display: flex; margin-left: auto; }
+    .theme-choices button {
+      display: grid;
+      place-items: center;
+      width: 34px;
+      height: 36px;
+      border: 0;
+      background: none;
+    }
+    .theme-choices button::before {
+      content: "";
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--tone);
+      transition: transform .2s;
+    }
+    .theme-choices button:hover::before { transform: scale(1.1); }
+    .theme-choices [aria-pressed="true"]::before { outline: 2px solid white; outline-offset: 2px; }
+    @media (max-width: 500px) {
+      .theme-sample { display: grid; grid-template-columns: 1fr auto; gap: 2px 4px; padding: 12px; }
+      .theme-mini { width: 75px; }
+      .theme-name { font-size: 11px; margin-top: 3px; }
+      .theme-choices { grid-area: 1 / 2 / 3; }
+      .theme-choices button { width: clamp(27px, 8vw, 34px); }
+    }
+
+    @media (max-width: 980px) {
+      .nav-links { display: none; }
+      .origin-grid { grid-template-columns: 1fr; gap: 40px; text-align: center; }
+      .origin p { margin-inline: auto; max-width: 32em; }
+      .origin-steps { margin: auto; width: min(100%, 540px); }
+      .origin { padding: 38px 0; }
+      .demo-controls { margin-top: 24px; }
+      .bento-grid, .showcase-pair, .two-col, .license-grid,
+      .routine-columns, .island-grid { grid-template-columns: 1fr; }
+      .privacy-summary-strip, .island-specs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .island-stage { height: 308px; }
+      .quick-island { max-width: 266px; }
+      .island-stage > img { width: min(316px, 95%); }
+    }
+    @media (max-width: 720px) {
+      .container { padding: 0 18px; }
+      .header-inner { gap: 6px; height: 58px; }
+      .brand-wordmark { width: 88px; }
+      .brand-mark { width: 27px; height: 27px; }
+      .header-actions { gap: 6px; }
+      .header-actions .btn-primary { padding: 8px 12px; font-size: 12px; }
+      .lang-btn { padding: 5px 8px; }
+      .hero-copy { margin-bottom: 24px; }
+      .hero-cta-row { gap: 16px; }
+      .hero-cta-row .btn-primary { padding: 11px 17px; font-size: 14px; }
+      .hero-badge-row { font-size: 13px; }
+      .hero-desc { max-width: 24em; text-wrap: balance; }
+      .origin-steps figure > svg { width: 47px; height: 47px; }
+      .origin-steps .app-icon { font-size: 47px; }
+      .origin-steps .brand-wordmark { width: 55px; }
+      .origin-steps figure { font-size: 12px; }
+      .origin-steps i { width: 6%; }
+      .demo-tabs button { padding: 7px 14px; font-size: 13px; }
+      section.block { padding: 42px 0; }
+      .section-lead { margin-bottom: 22px; }
+      .roadmap-card.featured { grid-template-columns: 1fr; padding: 24px; gap: 26px; }
+      .roadmap-top, .shot-caption { flex-wrap: wrap; }
+      .privacy-body, .doc-card, .exercise-details { padding: 18px; }
+      .routine-col li { gap: 10px; }
+    }
+    @media (max-width: 420px) {
+      .header-actions .btn-primary { padding: 7px 10px; }
+
+      .hero-cta-row { flex-wrap: wrap; }
+      .hero-copy, .demo, .origin-grid > div { min-width: 0; }
+      .island-stage { height: min(308px, 83vw); }
+      .quick-island { width: min(266px, 76%); }
+      .demo-controls { gap: 7px; }
+      .demo-tabs button { padding-inline: 9px; }
+      .origin-steps i { width: 5%; }
+    }
+
+    @media (max-width: 360px) {
+      .header-inner { padding-inline: 10px; }
+      .header-actions .btn-primary { padding-inline: 8px; font-size: 11px; }
+      .demo-tabs button { padding-inline: 7px; font-size: 12px; }
+      .brand-wordmark { width: 76px; }
+      .lang-btn { padding-inline: 6px; }
+      .hero-cta-row { gap: 10px; }
+      .hero-cta-row .btn-primary, .privacy-link { font-size: 12px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Shared Inline SVG Symbol Definitions (Exact App Brand Geometry) -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+    <symbol id="loosenbar-mark" viewBox="0 0 1024 1024">
+      <path fill="var(--ink)" d="M570.622 271.058 L570.622 437.082 C570.622 479.778 545.495 518.48 506.472 535.786 L500.406 538.482 C462.862 555.187 437.325 585.864 425.591 620.48 C413.864 655.079 415.477 694.935 435.16 731.02 C461.589 779.398 446.558 840.038 400.656 870.537 C400.628 870.556 400.6 870.575 400.571 870.593 L395.451 873.982 C370.186 890.702 336.15 883.775 319.43 858.51 C302.71 833.245 309.637 799.209 334.902 782.489 L337.384 780.846 C304.363 718.513 300.426 647.976 321.684 585.26 C343.249 521.639 390.293 467.386 455.822 438.235 C455.828 438.232 455.835 438.229 455.841 438.226 L460.908 435.975 L460.908 375.217 C446.978 382.188 432.183 388.567 416.709 393.986 C351.605 416.784 276.606 421.804 203.37 388.849 C175.742 376.416 163.423 343.94 175.856 316.312 C188.289 288.684 220.764 276.365 248.393 288.798 C271.27 299.093 293.682 302.81 314.936 302.604 C338.135 302.38 360.305 297.491 380.449 290.437 C424.524 275.003 460.012 248.757 477.521 231.73 C493.327 216.359 516.801 211.945 537.111 220.525 C557.422 229.104 570.622 249.01 570.622 271.058 Z"/>
+      <path fill="var(--accent)" d="M588.387 555.908 C611.956 530.949 627.809 499.268 633.393 464.807 C643.978 465.559 654.457 469.383 663.418 476.446 L678.669 488.468 C772.284 562.038 796.953 693.221 737.156 795.574 C755.579 811.582 761.627 838.575 750.238 861.433 C736.727 888.55 703.791 899.58 676.674 886.068 C651.863 873.706 634.129 851.727 626.779 826.035 C619.454 800.432 622.825 772.49 637.173 748.913 L640.995 742.618 C641.023 742.571 641.052 742.524 641.08 742.478 C674.99 687 662.018 614.906 610.856 574.715 C610.832 574.696 610.808 574.678 610.784 574.659 L595.499 562.61 C592.89 560.554 590.518 558.308 588.387 555.908 Z"/>
+    </symbol>
+  </svg>
+
+  <!-- Sticky Navigation -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand-link" href="#top" aria-label="LoosenBar">
+        <svg class="brand-mark" aria-hidden="true"><use href="#loosenbar-mark"/></svg>
+        <img class="brand-wordmark" src="assets/LoosenBar.svg" width="211" height="39" alt="LoosenBar" />
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#island" data-i18n="nav.island">灵动岛</a>
+        <a href="#features" data-i18n="nav.features">功能</a>
+        <a href="#about" data-i18n="nav.about">关于我们</a>
+        <a href="#privacy" data-i18n="nav.privacy">隐私政策</a>
+        <a href="#attribution" data-i18n="nav.attribution">素材致谢</a>
+      </nav>
+
+      <div class="header-actions">
+        <div class="lang-switch" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-set-lang="zh">中文</button>
+          <button type="button" class="lang-btn" data-set-lang="en">EN</button>
+        </div>
+        <!-- Add the store URL and remove aria-disabled after review. -->
+        <a class="btn-primary" href="#" aria-disabled="true" data-i18n="nav.cta" title="审核通过后开放下载">下载 App</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-badge-row" data-i18n="hero.badge">macOS 13+ · v0.11.0</div>
+          <div class="hero-brand">
+            <span class="app-icon" aria-hidden="true"><svg viewBox="0 0 1024 1024"><use href="#loosenbar-mark"/></svg></span>
+            <h1><img class="brand-wordmark" src="assets/LoosenBar.svg" width="211" height="39" alt="LoosenBar" /></h1>
+          </div>
+          <p class="hero-slogan" data-i18n="hero.slogan">坐久了？起来松一松。</p>
+          <p class="hero-desc" data-i18n="hero.desc">一个住在 Mac 菜单栏里的拉伸小插件。到点了，跟着灵动岛活动两分钟。</p>
+        </div>
+
+        <figure class="demo">
+          <div class="macbook">
+            <div class="lid">
+              <div class="screen">
+                <div class="system-bar" aria-hidden="true">
+                  <svg viewBox="0 0 16 19" fill="currentColor"><path d="M10 4C9 4 8 4 8 4C8 2 10 0 12 0Q12 2 10 4M15 6C13 7 12 11 16 13C12 22 11 16 8 17C5 17 4 21 1 13C-2 5 4 3 7 5C9 6 12 2 15 6"/></svg>
+                  <b data-i18n="demo.finder">访达</b>
+                  <span data-i18n="demo.file">文件</span>
+                  <span data-i18n="demo.edit">编辑</span>
+                  <svg class="wifi" fill="currentColor" viewBox="0 0 20 16"><path d="M0 4Q10-4 20 4l-2 2Q10 0 2 6zm4 4Q10 3 16 8l-2 2q-4-3-8 0zm4 4q2-2 4 0l-2 3z"/></svg>
+                  <svg viewBox="0 0 28 16" fill="currentColor"><rect x="1" y="2" width="23" height="12" rx="3" stroke="currentColor" fill="none"/><rect x="3" y="4" width="17" height="8" rx="1.5"/><path d="M26 6h2v4h-2z"/></svg>
+                  <span>9:41</span>
+                </div>
+                <div class="notch"></div>
+                <div class="live-island player" data-state="open">
+                  <div class="player-body">
+                    <div class="stretch">
+                      <div class="transport-head">
+                        <button type="button" class="snooze" data-label="demo.snooze">+5m</button>
+                        <strong class="move-title" aria-live="polite"></strong>
+                        <span class="quick-hint" data-i18n="demo.snooze">再工作 5 分钟</span>
+                        <button type="button" class="dismiss" data-label="demo.close">×</button>
+                      </div>
+                      <div class="guide">
+                        <div class="film">
+                          <img class="motion" src="assets/shoulder.gif" alt=""/>
+                          <canvas width="180" height="180" aria-hidden="true"></canvas>
+                        </div>
+                        <p class="cue"></p>
+                      </div>
+                      <div class="transport">
+                        <button type="button" class="skip previous" data-label="demo.prev">
+                          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M4 4h2.5v12H4zm3 6 10-6v12z"/></svg>
+                        </button>
+                        <div class="track">
+                          <button class="demo-timer" type="button" data-label="demo.pause">
+                            <svg viewBox="0 0 224 74" aria-hidden="true" fill="currentColor">
+                              <rect x="6" y="8" width="212" height="58" rx="29" fill="#ffffff14"/>
+                              <path class="timer-ring" d="M112 8H189a29 29 0 0 1 0 58H35a29 29 0 0 1 0-58Z" fill="none" stroke-width="7" stroke-linecap="round" pathLength="10" stroke-dasharray="10"/>
+                              <path class="pause-symbol" d="M61 29h5v16h-5zm8 0h5v16h-5z"/>
+                              <path class="play-symbol" d="M61 28l15 9-15 9Z"/>
+                              <text x="85" y="46">00:10</text>
+                            </svg>
+                          </button>
+                        </div>
+                        <span class="quick-title" aria-live="polite"></span>
+                        <button type="button" class="skip next" data-label="demo.next">
+                          <svg aria-hidden="true" viewBox="0 0 20 20"><path d="M16 4h-2.5v12H16zm-3 6L3 4v12z"/></svg>
+                        </button>
+                      </div>
+                      <button type="button" class="fold-island" data-label="demo.compact">
+                        <svg aria-hidden="true" viewBox="0 0 20 12"><path d="m2 10 8-8 8 8" stroke="currentColor" fill="none" stroke-width="3" stroke-linecap="round"/></svg>
+                      </button>
+                    </div>
+                    <div class="focus-panel">
+                      <span data-i18n="demo.focus">继续专注</span>
+                      <strong class="focus-time num">05:00</strong>
+                      <button type="button" class="resume" data-i18n="demo.resume">立即拉伸</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="camera"></div>
+              </div>
+            </div>
+            <div class="mac-base"></div>
+          </div>
+          <figcaption class="demo-controls">
+            <div class="demo-tabs" role="group" aria-label="灵动岛演示">
+              <button type="button" data-show="open" aria-pressed="true" data-i18n="demo.open">展开</button>
+              <button type="button" data-show="compact" aria-pressed="false" data-i18n="demo.compact">收起</button>
+              <button type="button" class="next-move" data-i18n="demo.next">下一动作</button>
+            </div>
+            <button type="button" class="playback" aria-label="暂停演示">
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="currentColor">
+                <path class="play-symbol" d="M3 1.6Q3 .4 4.2 1L15 8 4.2 15Q3 15.6 3 14.4Z"/>
+                <path class="pause-symbol" d="M3 2h3.6v12H3zm6.4 0H13v12H9.4z"/>
+              </svg>
+            </button>
+          </figcaption>
+        </figure>
+        <div class="hero-cta-row">
+          <a class="btn-primary" href="#island">
+            <span data-i18n="hero.ctaPrimary">试试灵动岛</span>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v14m-6-6 6 6 6-6"/></svg>
+          </a>
+          <a class="privacy-link" href="#privacy">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"><path d="m12 2 9 4v5q0 7-9 11-9-4-9-11V6zM8 12l3 3 5-6"/></svg>
+            <span data-i18n="hero.ctaSecondary">看看隐私说明</span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="origin">
+      <div class="container origin-grid">
+        <div>
+          <h2 data-i18n="origin.title">看出这把扳手了吗？</h2>
+          <p data-i18n="origin.desc">扳手能拧松螺丝，LoosenBar 想帮你松松肩膀。再仔细看看，图标里还藏着两个姿势，一个坐着忙，一个站起来伸懒腰。</p>
+        </div>
+        <div class="origin-steps">
+          <figure>
+            <svg class="wrench" aria-hidden="true" viewBox="0 0 64 64" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M37 34 17 55a6 6 0 0 1-9-9l21-20A15 15 0 0 1 47 7L36 18l10 10 11-11a15 15 0 0 1-20 17Z"/>
+              <circle cx="14" cy="50" r="2.6" stroke="none" fill="var(--accent)"/>
+            </svg>
+            <figcaption data-i18n="origin.wrench">扳手</figcaption>
+          </figure>
+          <i></i>
+          <figure>
+            <svg class="seated" aria-hidden="true" viewBox="0 0 64 64" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 25v16q0 6 6 6h17M18 47v10M20 21v16h20v18h7M21 21l9 7h11"/>
+              <circle cx="21" cy="10" r="6" fill="var(--accent)" stroke="none"/>
+            </svg>
+            <figcaption data-i18n="origin.sit">坐姿专注</figcaption>
+          </figure>
+          <i></i>
+          <figure>
+            <svg class="standing" aria-hidden="true" viewBox="0 0 64 64" stroke-width="5.5" fill="none" stroke-linecap="round" stroke-linejoin="round">
+              <path class="arm-left" d="M32 23Q19 23 9 9"/>
+              <path class="arm-right" d="M32 23Q45 23 55 9"/>
+              <path d="M32 23v13L20 56m12-20 12 20"/>
+              <circle cx="32" cy="10" r="6" fill="var(--accent)" stroke="none"/>
+            </svg>
+            <figcaption data-i18n="origin.stand">站姿拉伸</figcaption>
+          </figure>
+          <i></i>
+          <figure>
+            <span class="app-icon" aria-hidden="true"><svg viewBox="0 0 1024 1024"><use href="#loosenbar-mark"/></svg></span>
+            <figcaption><img class="brand-wordmark" src="assets/LoosenBar.svg" width="211" height="39" alt="LoosenBar" /></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Dynamic Stretch Island Design Showcase (#island) -->
+    <section id="island" class="block">
+      <div class="container">
+        <div class="section-head-row">
+          <span class="section-eyebrow" data-i18n="island.eyebrow">灵动岛设计</span>
+        </div>
+        <h2 class="section-title" data-i18n="island.title">抬头看一眼，就能跟着练</h2>
+        <p class="section-lead" data-i18n="island.lead">到点了，灵动岛会从 MacBook 刘海下方展开。手上这句话还没写完？接着打字就好。</p>
+
+        <div class="island-grid">
+          <article class="island-card">
+            <div class="island-stage">
+              <img id="island-expanded-img" data-alt="island.c1.title" data-preview="island" src="assets/island-zh.png" alt="LoosenBar 灵动岛展开态" loading="lazy" />
+            </div>
+            <div class="island-card-body">
+              <h3 data-i18n="island.c1.title">展开，跟着动一动</h3>
+              <p data-i18n="island.c1.desc">跟着动画做，忘了要保持多久就看看进度环。想歇一会儿，点一下计时器就能暂停。</p>
+            </div>
+          </article>
+
+          <article class="island-card">
+            <div class="island-stage collapsed-stage">
+              <img id="island-collapsed-img" data-alt="island.c2.title" data-preview="island-collapsed" src="assets/island-collapsed-zh.png" alt="LoosenBar 灵动岛收起态" loading="lazy" />
+            </div>
+            <div class="island-card-body">
+              <h3 data-i18n="island.c2.title">收起来，留点地方</h3>
+              <p data-i18n="island.c2.desc">点底部的小箭头收起动画。动作名和倒计时都还在，想再看一遍就点开。</p>
+            </div>
+          </article>
+
+          <article class="island-card">
+            <div class="island-stage">
+              <div class="quick-island player" data-state="open"></div>
+            </div>
+            <div class="island-card-body">
+              <h3 data-i18n="island.c3.title">再忙 5 分钟，或换个动作</h3>
+              <p data-i18n="island.c3.desc">快忙完了？点左上角的 +5m，5 分钟后再提醒你。想先松松手腕？点左右箭头，或直接点动作缩略图。</p>
+            </div>
+          </article>
+        </div>
+
+        <div class="island-specs">
+          <div class="spec-pill">
+            <div class="spec-pill-val num">340 <span>pt</span></div>
+            <div class="spec-pill-label" data-i18n="island.s1">展开和收起一样宽</div>
+          </div>
+          <div class="spec-pill">
+            <div class="spec-pill-val num">5 <span>s</span></div>
+            <div class="spec-pill-label" data-i18n="island.s2">留点时间站起来</div>
+          </div>
+          <div class="spec-pill">
+            <div class="spec-pill-val">L <span>→</span> R</div>
+            <div class="spec-pill-label" data-i18n="island.s3">换边时轻轻响一声</div>
+          </div>
+          <div class="spec-pill">
+            <div class="spec-pill-val num">+5 <span>min</span></div>
+            <div class="spec-pill-label" data-i18n="island.s4">再忙一会儿</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Core Features -->
+    <section id="features" class="block">
+      <div class="container">
+        <div class="section-head-row">
+          <span class="section-eyebrow" data-i18n="features.eyebrow">日常用法</span>
+        </div>
+        <h2 class="section-title" data-i18n="features.title">怎么休息，你说了算</h2>
+        <p class="section-lead" data-i18n="features.lead">多久提醒一次、今天想练哪里，都可以自己选。懒得设置？直接从内置的三组动作开始就好。</p>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <span class="bento-kicker"><span class="num">01</span> · <span data-i18n="feat1.kicker">菜单栏提醒</span></span>
+            <h3 data-i18n="feat1.title">还差一点就写完了？</h3>
+            <p data-i18n="feat1.desc">点 +5m，给自己多留 5 分钟。想提前活动一下，也可以随时从菜单栏点「立即拉伸」。</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-kicker"><span class="num">02</span> · <span data-i18n="feat2.kicker">动作库</span></span>
+            <h3 data-i18n="feat2.title">今天松松肩，明天伸伸腿</h3>
+            <p data-i18n="feat2.desc">内置 12 个站姿动作，没网也能练。想换换花样，还能从 1,300 多个动作里挑几个，拼成自己喜欢的一组。</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-kicker"><span class="num">03</span> · <span data-i18n="feat3.kicker">拉伸记录</span></span>
+            <h3 data-i18n="feat3.title">这周起来活动了几次？</h3>
+            <p data-i18n="feat3.desc">看看今天的时间轴，或者翻翻最近 22 周的热力图。记录都留在 Mac 上，想备份可以导出 CSV 或 JSON。</p>
+          </article>
+
+          <article class="bento-card">
+            <span class="bento-kicker"><span class="num">04</span> · <span data-i18n="feat4.kicker">个性化与智能勿扰</span></span>
+            <h3 data-i18n="feat4.title">挑个喜欢的颜色</h3>
+            <p data-i18n="feat4.desc">点下面的色点，试试四套主题。也可以设好勿扰时段，锁屏、息屏或投屏时，提醒会自动往后推。</p>
+            <div class="theme-sample" data-skin="signal">
+              <div class="theme-mini">
+                <strong class="num">24:18</strong>
+                <div class="mini-progress"></div>
+              </div>
+              <span class="theme-name" aria-live="polite">暗夜信号</span>
+              <div class="theme-choices" role="group" aria-label="主题预览">
+                <button type="button" data-skin="signal" aria-pressed="true"></button>
+                <button type="button" data-skin="botanical" aria-pressed="false"></button>
+                <button type="button" data-skin="script" aria-pressed="false"></button>
+                <button type="button" data-skin="orbit" aria-pressed="false"></button>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="showcase-pair">
+          <figure class="shot-frame">
+            <img id="shot-plan-img" data-alt="shot.plan.title" data-preview="plan" src="assets/plan-zh.png" alt="LoosenBar 休息计划设置界面" loading="lazy" />
+            <figcaption class="shot-caption">
+              <strong data-i18n="shot.plan.title">休息计划与自定义动作库</strong>
+              <span data-i18n="shot.plan.sub">专注周期 · 提醒日 · 拉伸方案</span>
+            </figcaption>
+          </figure>
+          <figure class="shot-frame">
+            <img id="shot-stats-img" data-alt="shot.stats.title" data-preview="stats" src="assets/stats-zh.png" alt="LoosenBar 22 周拉伸热力图与统计界面" loading="lazy" />
+            <figcaption class="shot-caption">
+              <strong data-i18n="shot.stats.title">22 周热力图与节律统计</strong>
+              <span data-i18n="shot.stats.sub">本地存储 · CSV / JSON 导出</span>
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Us & Support (App Store Support URL Anchor: #about) -->
+    <section id="about" class="block">
+      <div class="container">
+        <div class="section-head-row">
+          <span class="section-eyebrow" data-i18n="about.eyebrow">关于 LoosenBar</span>
+          <a class="anchor-chip" href="#about" data-copy-anchor="#about" title="复制本节链接">#about</a>
+        </div>
+        <h2 class="section-title" data-i18n="about.title">一忙起来，就忘了起身？</h2>
+        <p class="section-lead" data-i18n="about.lead">有时只是想改两行代码，一抬头，半天过去了。做 LoosenBar，就是想偶尔提醒自己站起来走走，顺便喝口水。</p>
+
+        <div class="two-col">
+          <div class="doc-card">
+            <h3 data-i18n="about.card1.title">用之前，知道这几件事就够了</h3>
+            <p data-i18n="about.card1.body">LoosenBar 用 Swift、SwiftUI 和 AppKit 写成，内置动作离线可用。打开后，在菜单栏就能找到它。</p>
+            <ul>
+              <li data-i18n="about.card1.li1">系统要求：macOS 13.0 Ventura 及以上（兼容 Apple Silicon 与 Intel）</li>
+              <li data-i18n="about.card1.li2">多屏适配：自动优先锚定带物理刘海的 MacBook 显示器</li>
+              <li data-i18n="about.card1.li3">健康提示：动作演示仅供参考，拉伸时请保持柔和呼吸，如有不适请立即停止</li>
+            </ul>
+          </div>
+
+          <div class="doc-card">
+            <h3 data-i18n="about.card2.title">有想法？聊聊吧</h3>
+            <p data-i18n="about.card2.body">碰到小毛病，或者有个特别喜欢的拉伸动作想分享，欢迎发邮件或提个 Issue。</p>
+            <ul>
+              <li>
+                <span data-i18n="about.contact.emailLabel">邮箱</span>
+                <a class="inline-link" href="mailto:support@loosenbar.app">support@loosenbar.app</a>
+              </li>
+              <li>
+                <span data-i18n="about.contact.issuesLabel">问题反馈</span>
+                <a class="inline-link" href="https://github.com/loosenbar/loosenbar/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+              </li>
+              <li data-i18n="about.contact.tip">
+                想再看一遍新手引导？打开「设置 → 通用 → 首次引导页」就能找到。
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Privacy Policy (App Store Privacy Policy URL Anchor: #privacy) -->
+    <section id="privacy" class="block">
+      <div class="container">
+        <div class="section-head-row">
+          <span class="section-eyebrow" data-i18n="privacy.eyebrow">隐私政策</span>
+          <a class="anchor-chip" href="#privacy" data-copy-anchor="#privacy" title="复制本节链接">#privacy</a>
+        </div>
+        <h2 class="section-title" data-i18n="privacy.title">你的记录，留在你的 Mac 上</h2>
+        <p class="section-lead" data-i18n="privacy.lead">不用注册，也没有广告。LoosenBar 不上传你的使用记录，不接入第三方分析服务。</p>
+
+        <div class="privacy-summary-strip">
+          <div class="privacy-pill">
+            <div class="privacy-pill-value num">0</div>
+            <div class="privacy-pill-label" data-i18n="privacy.stat1">收集的个人数据</div>
+          </div>
+          <div class="privacy-pill">
+            <div class="privacy-pill-value num">100%</div>
+            <div class="privacy-pill-label" data-i18n="privacy.stat2">记录仅存本地设备</div>
+          </div>
+          <div class="privacy-pill">
+            <div class="privacy-pill-value num">0</div>
+            <div class="privacy-pill-label" data-i18n="privacy.stat3">第三方分析 / 广告 SDK</div>
+          </div>
+          <div class="privacy-pill">
+            <div class="privacy-pill-value" data-i18n="privacy.stat4val">离线可用</div>
+            <div class="privacy-pill-label" data-i18n="privacy.stat4">内置 12 项核心拉伸</div>
+          </div>
+        </div>
+
+        <div class="privacy-body">
+          <div class="privacy-clause">
+            <h3 data-i18n="privacy.c1.title">1. 我们不收集任何个人数据（Data Not Collected）</h3>
+            <p data-i18n="privacy.c1.body">
+              LoosenBar 不收集、不存储、不传输也不出售任何可识别你个人身份的信息（包括姓名、邮箱、设备标识符、IP 日志、位置或健康数据）。应用不包含任何遥测统计、崩溃上报或广告追踪 SDK。
+            </p>
+          </div>
+
+          <div class="privacy-clause">
+            <h3 data-i18n="privacy.c2.title">2. 100% 本地存储与完全控制权</h3>
+            <p data-i18n="privacy.c2.body">
+              你的偏好设置（专注时长、外观配色、语言、提醒日与勿扰时段）、本地专注与拉伸统计日志，以及你自行创建的自定义训练组和缓存动图，均仅保存在你的 Mac 本地沙盒目录与系统偏好设置中。你可以在「设置 → 统计」中随时导出为 CSV / JSON，或一键永久清空全部本地历史记录；卸载应用后不会残留云端数据。
+            </p>
+          </div>
+
+          <div class="privacy-clause">
+            <h3 data-i18n="privacy.c3.title">3. 按需网络访问（仅限自定义动作库）</h3>
+            <p data-i18n="privacy.c3.body">
+              LoosenBar 内置的 3 组 12 个核心站姿拉伸完全离线可用，日常计时与提醒不会发起任何网络请求。仅当你主动打开「新建 / 编辑自定义训练组」并浏览或下载扩展动作时，应用才会向公开静态内容源（jsDelivr CDN 主源及 GitHub Raw 备用源）请求公开的动作目录 JSON 与你所勾选动作的 GIF 文件。上述请求不包含任何用户账号、设备 ID 或使用习惯信息。
+            </p>
+          </div>
+
+          <div class="privacy-clause">
+            <h3 data-i18n="privacy.c4.title">4. macOS 系统权限说明</h3>
+            <p data-i18n="privacy.c4.body">
+              • 系统通知（可选）：仅用于在本地发送开始/完成拉伸提醒。<br/>
+              • 开机自启（可选）：通过苹果原生 SMAppService 注册登录项，可随时关闭。<br/>
+              • 显示器状态检测（本地只读）：仅检测屏幕是否锁定、息屏或镜像以自动进入勿扰模式；LoosenBar 绝不请求也不使用录屏、摄像头、麦克风或键盘监听权限。
+            </p>
+          </div>
+
+          <div class="privacy-clause">
+            <h3 data-i18n="privacy.c5.title">5. 政策更新与联系方式</h3>
+            <p data-i18n="privacy.c5.body">
+              如果未来版本新增需要网络或系统权限的功能，我们会在更新发布前同步修订本隐私政策，并在页面显著位置标明生效日期。如对隐私保护有任何疑问，请通过 support@loosenbar.app 与我们联系。
+            </p>
+          </div>
+
+          <div class="privacy-meta">
+            <span data-i18n="privacy.effective">生效日期：2026 年 12 月 23 日 · 适用版本：LoosenBar 0.11.0 及以上</span>
+            <span>Bundle ID: <code>com.local.loosenbar</code></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Exercise Library & Third-Party Attribution (#attribution) -->
+    <section id="attribution" class="block">
+      <div class="container">
+        <div class="section-head-row">
+          <span class="section-eyebrow" data-i18n="attr.eyebrow">动作库与第三方声明</span>
+          <a class="anchor-chip" href="#attribution" data-copy-anchor="#attribution">#attribution</a>
+        </div>
+        <h2 class="section-title" data-i18n="attr.title">谢谢这些项目和创作者</h2>
+        <p class="section-lead" data-i18n="attr.lead">动作数据和演示动图各有自己的授权条款，下面列出了来源和使用说明。</p>
+
+        <div class="license-grid">
+          <div class="doc-card">
+            <span class="license-tag">MIT License</span>
+            <h3 data-i18n="attr.card1.title">动作数据与多语言说明</h3>
+            <p data-i18n="attr.card1.body">
+              动作名称、部位分类、目标肌群、器械标签与多语言分步说明来自项目 <a class="inline-link" href="https://github.com/hasaneyldrm/exercises-dataset" target="_blank" rel="noopener noreferrer">hasaneyldrm/exercises-dataset</a>，遵循 MIT 许可协议：Copyright (c) 2026 Hasan Emir Yıldırım。
+            </p>
+          </div>
+
+          <div class="doc-card">
+            <span class="license-tag">© Gym visual</span>
+            <h3 data-i18n="attr.card2.title">动作示范动画（GIF 媒体版权）</h3>
+            <p data-i18n="attr.card2.body">
+              动作示范动画版权归 <strong>Gym visual</strong> 所有（<a class="inline-link" href="https://gymvisual.com/" target="_blank" rel="noopener noreferrer">gymvisual.com</a>）。本应用按原始 180×180 分辨率随附并保留完整署名。MIT 许可不覆盖媒体资源；如需另行复用，请向 Gym visual 取得授权（<a class="inline-link" href="https://gymvisual.com/content/3-terms-and-conditions-of-use" target="_blank" rel="noopener noreferrer">使用条款</a>）。
+            </p>
+          </div>
+
+          <div class="doc-card">
+            <span class="license-tag">SIL OFL 1.1 &amp; Native</span>
+            <h3 data-i18n="attr.card3.title">字体与 LoosenBar 原创内容</h3>
+            <p data-i18n="attr.card3.body">
+              LoosenBar 的手写字标采用 TypeTogether 设计的 <a class="inline-link" href="https://fonts.google.com/specimen/Playwrite+ZA" target="_blank" rel="noopener noreferrer">Playwrite South Africa (Playwrite ZA)</a>（SIL Open Font License 1.1）。站姿工位动作筛选、三组循环规则、顶部灵动岛交互与原生 macOS 应用由 LoosenBar 原创构建。
+            </p>
+          </div>
+        </div>
+
+        <details class="exercise-details">
+          <summary data-i18n="attr.listSummary">查看内置 3 组 12 个核心站姿动作清单（原始数据集 ID 对照）</summary>
+          <div class="routine-columns">
+            <div class="routine-col">
+              <h4 data-i18n="attr.g1">01 · 肩颈手腕 / Neck &amp; Wrists</h4>
+              <ol>
+                <li><strong>手腕绕环 · Wrist Circles</strong><code>#1428</code></li>
+                <li><strong>手辅助颈侧拉伸 · Side Push Neck Stretch</strong><code>#0716</code></li>
+                <li><strong>肩后侧拉伸 · Rear Deltoid Stretch</strong><code>#0669</code></li>
+                <li><strong>前臂拉伸 · Side Wrist Pull Stretch</strong><code>#0721</code></li>
+              </ol>
+            </div>
+            <div class="routine-col">
+              <h4 data-i18n="attr.g2">02 · 胸背舒展 / Chest &amp; Back</h4>
+              <ol>
+                <li><strong>动态扩胸 · Dynamic Chest Stretch</strong><code>#1167</code></li>
+                <li><strong>上背部拉伸 · Upper Back Stretch</strong><code>#1365</code></li>
+                <li><strong>站姿体侧拉伸 · Standing Lateral Stretch</strong><code>#0794</code></li>
+                <li><strong>站姿拉弓转体 · Standing Archer</strong><code>#3669</code></li>
+              </ol>
+            </div>
+            <div class="routine-col">
+              <h4 data-i18n="attr.g3">03 · 全身唤醒 / Full Body</h4>
+              <ol>
+                <li><strong>胸与肩前侧拉伸 · Chest &amp; Front Shoulder</strong><code>#1271</code></li>
+                <li><strong>过头三头肌拉伸 · Overhead Triceps Stretch</strong><code>#0643</code></li>
+                <li><strong>站姿腿后侧拉伸 · Hamstring Stretch</strong><code>#1511</code></li>
+                <li><strong>站姿提踵 · Standing Calf Raise</strong><code>#1373</code></li>
+              </ol>
+            </div>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- V0.12.0 Development Roadmap (#roadmap) -->
+    <section id="roadmap" class="block">
+      <div class="container">
+        <div class="section-head-row">
+          <span class="section-eyebrow" data-i18n="roadmap.eyebrow">版本规划 · Roadmap</span>
+          <a class="anchor-chip" href="#roadmap" data-copy-anchor="#roadmap">#roadmap</a>
+        </div>
+        <h2 class="section-title" data-i18n="roadmap.title">v0.12.0 · 让桌上的小屏也来提醒你</h2>
+        <p class="section-lead" data-i18n="roadmap.lead">下一版想试试让桌面小设备和 Mac 一起计时。这样，低头看一眼就知道还有多久该起身了。</p>
+
+        <div class="roadmap-grid">
+          <article class="roadmap-card featured">
+            <div>
+              <span class="roadmap-status active" data-i18n="roadmap.status.planned">计划中</span>
+              <h3 data-i18n="roadmap.r2.title">先从 M5StickC Plus 试起</h3>
+              <p data-i18n="roadmap.r2.desc">灵感来自 AIFlow 上的一个番茄钟。你工作时，小人也坐在桌前。休息时间一到，它就站起来，陪你一起活动。</p>
+              <a class="inline-link" href="https://aiflow.m5stack.com/project-plaza/ef4a3d934b44430fb4443c8cc9a81fda" target="_blank" rel="noopener noreferrer" data-i18n="roadmap.link">查看 AIFlow 项目 · Pip-Boy Pomodoro Timer ↗</a>
+            </div>
+            <div class="hardware-art" aria-hidden="true">
+              <div class="device"><div>WORK<svg viewBox="0 0 64 64" stroke-width="5" fill="none" stroke-linecap="round">
+              <path d="M9 25v16q0 6 6 6h17M18 47v10M20 21v16h20v18h7M21 21l9 7h11"/>
+              <circle cx="21" cy="10" r="6" fill="currentColor" stroke="none"/>
+            </svg>25:00</div></div>
+              <div class="device"><div>REST<svg viewBox="0 0 64 64" stroke-width="5" fill="none" stroke-linecap="round">
+              <path class="arm-left" d="M32 23Q19 23 9 9"/>
+              <path class="arm-right" d="M32 23Q45 23 55 9"/>
+              <path d="M32 23v13L20 56m12-20 12 20"/>
+              <circle cx="32" cy="10" r="6" fill="currentColor" stroke="none"/>
+            </svg>05:00</div></div>
+            </div>
+          </article>
+
+          <article class="roadmap-card">
+            <div class="roadmap-top">
+              <h3 data-i18n="roadmap.r1.title">Mac App Store 上架准备</h3>
+              <span class="roadmap-status active" data-i18n="roadmap.status.active">进行中</span>
+            </div>
+            <p data-i18n="roadmap.r1.desc">正在做沙盒适配、签名和公证检查。准备好之后，希望大家能直接从 Mac App Store 安装和更新。</p>
+          </article>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Editorial Footer -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <svg width="20" height="20" viewBox="0 0 1024 1024" aria-hidden="true"><use href="#loosenbar-mark"/></svg>
+        <img class="brand-wordmark" src="assets/LoosenBar.svg" width="211" height="39" alt="LoosenBar" />
+        <span class="num" style="opacity:.7;">v0.11.0</span>
+      </div>
+
+      <div class="footer-links">
+        <a href="#island" data-i18n="nav.island">灵动岛</a>
+        <a href="#features" data-i18n="nav.features">功能</a>
+        <a href="#about" data-i18n="nav.about">关于我们</a>
+        <a href="#privacy" data-i18n="nav.privacy">隐私政策</a>
+        <a href="#attribution" data-i18n="nav.attribution">素材致谢</a>
+        <a href="#roadmap" data-i18n="nav.roadmap">版本规划</a>
+      </div>
+
+      <span data-i18n="footer.copy">© 2026 LoosenBar. Made for macOS.</span>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      const i18n = {
+        zh: {
+          "skin.preview": "切换主题预览",
+          "skin.orbit": "八位轨道",
+          "skin.script": "绯夜手稿",
+          "skin.botanical": "暗夜植物",
+          "skin.signal": "暗夜信号",
+          "demo.close": "关闭灵动岛",
+          "demo.resume": "立即拉伸",
+          "demo.focus": "继续专注",
+          "demo.snooze": "再工作 5 分钟",
+          "demo.prev": "上一动作",
+          "demo.next": "下一动作",
+          "nav.cta": "下载 App",
+          "nav.downloadHint": "审核通过后开放下载",
+          "hero.badge": "macOS 13+ · v0.11.0",
+          "hero.slogan": "坐久了？起来松一松。",
+          "hero.desc": "一个住在 Mac 菜单栏里的拉伸小插件。到点了，跟着灵动岛活动两分钟。",
+          "hero.ctaPrimary": "试试灵动岛",
+          "hero.ctaSecondary": "看看隐私说明",
+          "origin.title": "看出这把扳手了吗？",
+          "origin.desc": "扳手能拧松螺丝，LoosenBar 想帮你松松肩膀。再仔细看看，图标里还藏着两个姿势，一个坐着忙，一个站起来伸懒腰。",
+          "origin.wrench": "扳手",
+          "origin.sit": "坐姿专注",
+          "origin.stand": "站姿拉伸",
+          "demo.finder": "访达",
+          "demo.file": "文件",
+          "demo.edit": "编辑",
+          "demo.open": "展开",
+          "demo.compact": "收起",
+          "demo.play": "播放演示",
+          "demo.pause": "暂停演示",
+          "island.title": "抬头看一眼，就能跟着练",
+          "island.lead": "到点了，灵动岛会从 MacBook 刘海下方展开。手上这句话还没写完？接着打字就好。",
+          "island.c1.title": "展开，跟着动一动",
+          "island.c1.desc": "跟着动画做，忘了要保持多久就看看进度环。想歇一会儿，点一下计时器就能暂停。",
+          "island.c2.title": "收起来，留点地方",
+          "island.c2.desc": "点底部的小箭头收起动画。动作名和倒计时都还在，想再看一遍就点开。",
+          "island.c3.title": "再忙 5 分钟，或换个动作",
+          "island.c3.desc": "快忙完了？点左上角的 +5m，5 分钟后再提醒你。想先松松手腕？点左右箭头，或直接点动作缩略图。",
+          "roadmap.eyebrow": "版本规划 · Roadmap",
+          "roadmap.title": "v0.12.0 · 让桌上的小屏也来提醒你",
+          "roadmap.lead": "下一版想试试让桌面小设备和 Mac 一起计时。这样，低头看一眼就知道还有多久该起身了。",
+          "roadmap.r2.title": "先从 M5StickC Plus 试起",
+          "roadmap.r2.desc": "灵感来自 AIFlow 上的一个番茄钟。你工作时，小人也坐在桌前。休息时间一到，它就站起来，陪你一起活动。",
+          "roadmap.link": "查看 AIFlow 项目 · Pip-Boy Pomodoro Timer ↗",
+          "roadmap.status.planned": "计划中",
+          "roadmap.r1.title": "Mac App Store 上架准备",
+          "nav.features": "功能",
+          "nav.island": "灵动岛",
+          "nav.roadmap": "版本规划",
+          "nav.about": "关于我们",
+          "nav.privacy": "隐私政策",
+          "nav.attribution": "素材致谢",
+
+          "features.eyebrow": "日常用法",
+          "features.title": "怎么休息，你说了算",
+          "features.lead": "多久提醒一次、今天想练哪里，都可以自己选。懒得设置？直接从内置的三组动作开始就好。",
+          "feat1.kicker": "菜单栏提醒",
+          "feat1.title": "还差一点就写完了？",
+          "feat1.desc": "点 +5m，给自己多留 5 分钟。想提前活动一下，也可以随时从菜单栏点「立即拉伸」。",
+          "feat2.kicker": "动作库",
+          "feat2.title": "今天松松肩，明天伸伸腿",
+          "feat2.desc": "内置 12 个站姿动作，没网也能练。想换换花样，还能从 1,300 多个动作里挑几个，拼成自己喜欢的一组。",
+          "feat3.kicker": "拉伸记录",
+          "feat3.title": "这周起来活动了几次？",
+          "feat3.desc": "看看今天的时间轴，或者翻翻最近 22 周的热力图。记录都留在 Mac 上，想备份可以导出 CSV 或 JSON。",
+          "feat4.kicker": "个性化与智能勿扰",
+          "feat4.title": "挑个喜欢的颜色",
+          "feat4.desc": "点下面的色点，试试四套主题。也可以设好勿扰时段，锁屏、息屏或投屏时，提醒会自动往后推。",
+          "shot.plan.title": "休息计划与自定义动作库",
+          "shot.plan.sub": "专注周期 · 提醒日 · 拉伸方案",
+          "shot.stats.title": "22 周热力图与节律统计",
+          "shot.stats.sub": "本地存储 · CSV / JSON 导出",
+          "island.eyebrow": "灵动岛设计",
+
+          "island.s1": "展开和收起一样宽",
+          "island.s2": "留点时间站起来",
+          "island.s3": "换边时轻轻响一声",
+          "island.s4": "再忙一会儿",
+
+          "roadmap.status.active": "进行中",
+
+          "roadmap.r1.desc": "正在做沙盒适配、签名和公证检查。准备好之后，希望大家能直接从 Mac App Store 安装和更新。",
+
+          "about.eyebrow": "关于 LoosenBar",
+          "about.title": "一忙起来，就忘了起身？",
+          "about.lead": "有时只是想改两行代码，一抬头，半天过去了。做 LoosenBar，就是想偶尔提醒自己站起来走走，顺便喝口水。",
+          "about.card1.title": "用之前，知道这几件事就够了",
+          "about.card1.body": "LoosenBar 用 Swift、SwiftUI 和 AppKit 写成，内置动作离线可用。打开后，在菜单栏就能找到它。",
+          "about.card1.li1": "系统要求：macOS 13.0 Ventura 及以上（兼容 Apple Silicon 与 Intel）",
+          "about.card1.li2": "多屏适配：自动优先锚定带物理刘海的 MacBook 显示器",
+          "about.card1.li3": "健康提示：动作演示仅供参考，拉伸时请保持柔和呼吸，如有不适请立即停止",
+          "about.card2.title": "有想法？聊聊吧",
+          "about.card2.body": "碰到小毛病，或者有个特别喜欢的拉伸动作想分享，欢迎发邮件或提个 Issue。",
+          "about.contact.emailLabel": "邮箱",
+          "about.contact.issuesLabel": "问题反馈",
+          "about.contact.tip": "想再看一遍新手引导？打开「设置 → 通用 → 首次引导页」就能找到。",
+          "privacy.eyebrow": "隐私政策",
+          "privacy.title": "你的记录，留在你的 Mac 上",
+          "privacy.lead": "不用注册，也没有广告。LoosenBar 不上传你的使用记录，不接入第三方分析服务。",
+          "privacy.stat1": "收集的个人数据",
+          "privacy.stat2": "记录仅存本地设备",
+          "privacy.stat3": "第三方分析 / 广告 SDK",
+          "privacy.stat4val": "离线可用",
+          "privacy.stat4": "内置 12 项核心拉伸",
+          "privacy.c1.title": "1. 我们不收集任何个人数据（Data Not Collected）",
+          "privacy.c1.body": "LoosenBar 不收集、不存储、不传输也不出售任何可识别你个人身份的信息（包括姓名、邮箱、设备标识符、IP 日志、位置或健康数据）。应用不包含任何遥测统计、崩溃上报或广告追踪 SDK。",
+          "privacy.c2.title": "2. 100% 本地存储与完全控制权",
+          "privacy.c2.body": "你的偏好设置（专注时长、外观配色、语言、提醒日与勿扰时段）、本地专注与拉伸统计日志，以及你自行创建的自定义训练组和缓存动图，均仅保存在你的 Mac 本地沙盒目录与系统偏好设置中。你可以在「设置 → 统计」中随时导出为 CSV / JSON，或一键永久清空全部本地历史记录；卸载应用后不会残留云端数据。",
+          "privacy.c3.title": "3. 按需网络访问（仅限自定义动作库）",
+          "privacy.c3.body": "LoosenBar 内置的 3 组 12 个核心站姿拉伸完全离线可用，日常计时与提醒不会发起任何网络请求。仅当你主动打开「新建 / 编辑自定义训练组」并浏览或下载扩展动作时，应用才会向公开静态内容源（jsDelivr CDN 主源及 GitHub Raw 备用源）请求公开的动作目录 JSON 与你所勾选动作的 GIF 文件。上述请求不包含任何用户账号、设备 ID 或使用习惯信息。",
+          "privacy.c4.title": "4. macOS 系统权限说明",
+          "privacy.c4.body": "• 系统通知（可选）：仅用于在本地发送开始/完成拉伸提醒。<br/>• 开机自启（可选）：通过苹果原生 SMAppService 注册登录项，可随时关闭。<br/>• 显示器状态检测（本地只读）：仅检测屏幕是否锁定、息屏或镜像以自动进入勿扰模式；LoosenBar 绝不请求也不使用录屏、摄像头、麦克风或键盘监听权限。",
+          "privacy.c5.title": "5. 政策更新与联系方式",
+          "privacy.c5.body": "如果未来版本新增需要网络或系统权限的功能，我们会在更新发布前同步修订本隐私政策，并在页面显著位置标明生效日期。如对隐私保护有任何疑问，请通过 support@loosenbar.app 与我们联系。",
+          "privacy.effective": "生效日期：2026 年 12 月 23 日 · 适用版本：LoosenBar 0.11.0 及以上",
+          "attr.eyebrow": "动作库与第三方声明",
+          "attr.title": "谢谢这些项目和创作者",
+          "attr.lead": "动作数据和演示动图各有自己的授权条款，下面列出了来源和使用说明。",
+          "attr.card1.title": "动作数据与多语言说明",
+          "attr.card1.body": "动作名称、部位分类、目标肌群、器械标签与多语言分步说明来自项目 <a class=\"inline-link\" href=\"https://github.com/hasaneyldrm/exercises-dataset\" target=\"_blank\" rel=\"noopener noreferrer\">hasaneyldrm/exercises-dataset</a>，遵循 MIT 许可协议：Copyright (c) 2026 Hasan Emir Yıldırım。",
+          "attr.card2.title": "动作示范动画（GIF 媒体版权）",
+          "attr.card2.body": "动作示范动画版权归 <strong>Gym visual</strong> 所有（<a class=\"inline-link\" href=\"https://gymvisual.com/\" target=\"_blank\" rel=\"noopener noreferrer\">gymvisual.com</a>）。本应用按原始 180×180 分辨率随附并保留完整署名。MIT 许可不覆盖媒体资源；如需另行复用，请向 Gym visual 取得授权（<a class=\"inline-link\" href=\"https://gymvisual.com/content/3-terms-and-conditions-of-use\" target=\"_blank\" rel=\"noopener noreferrer\">使用条款</a>）。",
+          "attr.card3.title": "字体与 LoosenBar 原创内容",
+          "attr.card3.body": "LoosenBar 的手写字标采用 TypeTogether 设计的 <a class=\"inline-link\" href=\"https://fonts.google.com/specimen/Playwrite+ZA\" target=\"_blank\" rel=\"noopener noreferrer\">Playwrite South Africa (Playwrite ZA)</a>（SIL Open Font License 1.1）。站姿工位动作筛选、三组循环规则、顶部灵动岛交互与原生 macOS 应用由 LoosenBar 原创构建。",
+          "attr.listSummary": "查看内置 3 组 12 个核心站姿动作清单（原始数据集 ID 对照）",
+          "attr.g1": "01 · 肩颈手腕 / Neck & Wrists",
+          "attr.g2": "02 · 胸背舒展 / Chest & Back",
+          "attr.g3": "03 · 全身唤醒 / Full Body",
+          "footer.copy": "© 2026 LoosenBar. Made for macOS."
+        },
+        en: {
+          "skin.preview": "Preview a theme",
+          "skin.orbit": "8-Bit Orbit",
+          "skin.script": "Pink Script",
+          "skin.botanical": "Dark Botanical",
+          "skin.signal": "Bold Signal",
+          "demo.close": "Close island",
+          "demo.resume": "Stretch now",
+          "demo.focus": "Focus",
+          "demo.snooze": "Work 5 more minutes",
+          "demo.prev": "Previous move",
+          "demo.next": "Next move",
+          "nav.cta": "Download App",
+          "nav.downloadHint": "Available after App Store review",
+          "hero.badge": "macOS 13+ · v0.11.0",
+          "hero.slogan": "Been sitting a while? Let’s stretch.",
+          "hero.desc": "A little stretch reminder for your Mac menu bar. When it’s time, follow along in the island for a couple of minutes.",
+          "hero.ctaPrimary": "Try the island",
+          "hero.ctaSecondary": "How privacy works",
+          "origin.title": "Can you spot the wrench?",
+          "origin.desc": "A wrench loosens a bolt. LoosenBar helps loosen tight shoulders. Look closely and you’ll see two poses in the logo, sitting down to work and standing up to stretch.",
+          "origin.wrench": "Wrench",
+          "origin.sit": "Focus",
+          "origin.stand": "Stretch",
+          "demo.finder": "Finder",
+          "demo.file": "File",
+          "demo.edit": "Edit",
+          "demo.open": "Expand",
+          "demo.compact": "Compact",
+          "demo.play": "Play demo",
+          "demo.pause": "Pause demo",
+          "island.title": "Look up and follow along",
+          "island.lead": "When your break rolls around, the island opens from the MacBook notch. Still in the middle of a sentence? Keep typing.",
+          "island.c1.title": "Open it up and stretch",
+          "island.c1.desc": "Follow the animation and glance at the ring to see how much time is left. Tap the timer to pause or resume.",
+          "island.c2.title": "Make a little room",
+          "island.c2.desc": "Tap the chevron to tuck the guide away. The exercise name and timer stay in sight. Tap again to bring it back.",
+          "island.c3.title": "Five more minutes or a different stretch?",
+          "island.c3.desc": "Almost done? Tap +5m at the top left for another five minutes. Use the arrows or pick a thumbnail to switch stretches.",
+          "roadmap.eyebrow": "Roadmap",
+          "roadmap.title": "v0.12.0 · Stretch reminders on your desk",
+          "roadmap.lead": "We’re exploring a way to bring the timer and stretch reminders to a small display on your desk. Hardware support is still in the planning stage.",
+          "roadmap.r2.title": "Starting with M5StickC Plus",
+          "roadmap.r2.desc": "We like the idea behind this AIFlow Pomodoro timer. A little figure sits at a desk during focus time and stands up for a break. We’d love to sync it with the timer on your Mac.",
+          "roadmap.link": "View Pip-Boy Pomodoro Timer on AIFlow ↗",
+          "roadmap.status.planned": "Planned",
+          "roadmap.r1.title": "Mac App Store preparations",
+          "nav.features": "Features",
+          "nav.island": "Dynamic Island",
+          "nav.roadmap": "Roadmap",
+          "nav.about": "About",
+          "nav.privacy": "Privacy",
+          "nav.attribution": "Attribution",
+
+          "features.eyebrow": "Everyday features",
+          "features.title": "Take breaks your way",
+          "features.lead": "Pick a reminder interval and what you want to stretch. Or start with one of the three built-in routines.",
+          "feat1.kicker": "Menu bar reminders",
+          "feat1.title": "Just one more sentence?",
+          "feat1.desc": "Click +5m for five more minutes. Ready for a break early? Choose Stretch Now from the menu bar.",
+          "feat2.kicker": "Exercise library",
+          "feat2.title": "Shoulders today, legs tomorrow",
+          "feat2.desc": "The 12 built-in standing stretches work offline. For variety, put together your own routine from over 1,300 exercises.",
+          "feat3.kicker": "Stretch history",
+          "feat3.title": "How often did you get moving?",
+          "feat3.desc": "Check today’s timeline or look back over 22 weeks on a heatmap. Your history stays on your Mac. Export it as CSV or JSON whenever you like.",
+          "feat4.kicker": "Personalization & Smart Quiet",
+          "feat4.title": "Pick a color you like",
+          "feat4.desc": "Try the four themes below and set your quiet hours. Reminders wait when you lock, sleep or mirror your display.",
+          "shot.plan.title": "Plan & Custom Exercise Library",
+          "shot.plan.sub": "Focus interval · Schedule · Routines",
+          "shot.stats.title": "22-Week Heatmap & Rhythm Stats",
+          "shot.stats.sub": "Local-only · CSV / JSON export",
+          "island.eyebrow": "Dynamic Stretch Island",
+
+          "island.s1": "Same width, open or folded",
+          "island.s2": "Time to stand up",
+          "island.s3": "A chime when it’s time to switch sides",
+          "island.s4": "A little extra time",
+
+          "roadmap.status.active": "In Progress",
+
+          "roadmap.r1.desc": "We’re checking sandbox permissions, signing and notarization so you can install and update LoosenBar through the Mac App Store.",
+
+          "about.eyebrow": "About LoosenBar",
+          "about.title": "Ever lose track of time at your desk?",
+          "about.lead": "Sometimes two lines of code turn into a whole afternoon. We built LoosenBar as a little nudge to stand up, stretch and get a drink of water.",
+          "about.card1.title": "Good to know",
+          "about.card1.body": "LoosenBar is built with Swift, SwiftUI and AppKit. Find it in the menu bar and use all the built-in stretches offline.",
+          "about.card1.li1": "Requirements: macOS 13.0 Ventura or later (Apple Silicon & Intel)",
+          "about.card1.li2": "Multi-display: automatically prefers the notched MacBook display",
+          "about.card1.li3": "Wellness notice: demonstrations are for general movement guidance only; stretch gently and stop immediately if you feel pain",
+          "about.card2.title": "Have an idea?",
+          "about.card2.body": "Found a bug or have a favorite stretch to share? Send an email or open an issue.",
+          "about.contact.emailLabel": "Email",
+          "about.contact.issuesLabel": "Feedback",
+          "about.contact.tip": "Tip: Replay onboarding anytime under Settings → General → Welcome Guide, or export / wipe local logs under Settings → Stats.",
+          "privacy.eyebrow": "Privacy policy",
+          "privacy.title": "Your history stays on your Mac",
+          "privacy.lead": "No sign-up or ads. LoosenBar keeps your history on your Mac and uses no third-party analytics.",
+          "privacy.stat1": "Personal Data Collected",
+          "privacy.stat2": "Stored Locally on Device",
+          "privacy.stat3": "Ads or Analytics SDKs",
+          "privacy.stat4val": "Offline Ready",
+          "privacy.stat4": "12 Built-In Stretches",
+          "privacy.c1.title": "1. Data Not Collected",
+          "privacy.c1.body": "LoosenBar does not collect, store, transmit, or sell any personally identifiable information (including name, email, device identifiers, IP logs, location, or health data). The app includes zero telemetry, crash-reporting, or advertising SDKs.",
+          "privacy.c2.title": "2. 100% Local Storage & Full User Control",
+          "privacy.c2.body": "Your preferences (intervals, appearance, language, active days, quiet hours), focus & stretch logs, and any custom routines or cached GIFs live exclusively inside your Mac's local sandbox and UserDefaults. You can export your entire history to CSV / JSON or permanently erase it in one click under Settings → Stats.",
+          "privacy.c3.title": "3. Optional On-Demand Network Requests (Custom Library Only)",
+          "privacy.c3.body": "All 3 built-in routines (12 standing exercises) run 100% offline with zero network calls. Network requests occur ONLY when you explicitly open the Custom Routine browser to fetch public static catalog JSON and selected exercise GIFs from jsDelivr CDN (with GitHub Raw fallback). No user account, device identifier, or usage metrics are ever transmitted.",
+          "privacy.c4.title": "4. macOS System Permissions",
+          "privacy.c4.body": "• Notifications (optional): used solely to deliver local break start/end reminders.<br/>• Launch at Login (optional): managed via Apple's native SMAppService and toggleable anytime.<br/>• Display State (local read-only): checks screen sleep, lock, or mirroring solely to enable automatic Do Not Disturb. LoosenBar never requests or uses Screen Recording, Camera, Microphone, or Input Monitoring.",
+          "privacy.c5.title": "5. Policy Updates & Contact",
+          "privacy.c5.body": "If any future release introduces optional network features or permissions, this Privacy Policy will be updated beforehand with a new effective date. Questions? Contact us at support@loosenbar.app.",
+          "privacy.effective": "Effective Date: December 23, 2026 · Applies to LoosenBar 0.11.0 and later",
+          "attr.eyebrow": "Exercise Library & Attribution",
+          "attr.title": "Thanks to the projects and creators behind LoosenBar",
+          "attr.lead": "The exercise data and animations have separate licenses. Here’s where they come from and how you can use them.",
+          "attr.card1.title": "Exercise Metadata & Multilingual Steps",
+          "attr.card1.body": "Exercise names, body parts, target muscles, equipment tags, and multilingual step-by-step instructions are sourced from <a class=\"inline-link\" href=\"https://github.com/hasaneyldrm/exercises-dataset\" target=\"_blank\" rel=\"noopener noreferrer\">hasaneyldrm/exercises-dataset</a> under the MIT License: Copyright (c) 2026 Hasan Emir Yıldırım.",
+          "attr.card2.title": "Animated Exercise GIFs (Media Copyright)",
+          "attr.card2.body": "Animated exercise demonstrations are copyright <strong>Gym visual</strong> (<a class=\"inline-link\" href=\"https://gymvisual.com/\" target=\"_blank\" rel=\"noopener noreferrer\">gymvisual.com</a>). LoosenBar preserves native 180×180 resolution with full attribution. The MIT License does not cover GIF media assets; separate reuse requires permission from Gym visual (<a class=\"inline-link\" href=\"https://gymvisual.com/content/3-terms-and-conditions-of-use\" target=\"_blank\" rel=\"noopener noreferrer\">Terms of Use</a>).",
+          "attr.card3.title": "Wordmark Typography & Original Work",
+          "attr.card3.body": "The LoosenBar script wordmark is set in <a class=\"inline-link\" href=\"https://fonts.google.com/specimen/Playwrite+ZA\" target=\"_blank\" rel=\"noopener noreferrer\">Playwrite South Africa (Playwrite ZA)</a> by TypeTogether (SIL Open Font License 1.1). Standing desk curation, 3-set cycle logic, Dynamic Island UI, and native macOS client are original works by LoosenBar.",
+          "attr.listSummary": "Inspect all 12 built-in standing exercises (upstream dataset IDs)",
+          "attr.g1": "01 · Neck & Wrists",
+          "attr.g2": "02 · Chest & Back",
+          "attr.g3": "03 · Full Body",
+          "footer.copy": "© 2026 LoosenBar. Made for macOS."
+        }
+      };
+
+      let currentLang = "zh";
+
+      const island = document.querySelector(".live-island");
+      const quick = document.querySelector(".quick-island");
+      quick.append(island.querySelector(".player-body").cloneNode(true));
+      const controls = document.querySelector(".demo-tabs");
+      const playback = document.querySelector(".playback");
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      const exercises = [
+        { file: "wrists", zh: ["手腕绕环", "手臂前伸不动，手腕画圈。"], en: ["Wrist Circles", "Extend your arms and circle your wrists."] },
+        { file: "neck", zh: ["手辅助颈侧拉伸", "手轻压头侧，耳朵找肩膀。"], en: ["Side Neck Stretch", "Gently guide your ear toward your shoulder."] },
+        { file: "shoulder", zh: ["肩后侧拉伸", "手臂横过胸前，另手把肘拉向对侧。"], en: ["Rear Delt Stretch", "Draw one arm across your chest with the other hand."] },
+        { file: "forearm", zh: ["前臂拉伸", "手臂前伸，另手把掌心往回带。"], en: ["Forearm Stretch", "Extend one arm and gently draw your palm back."] }
+      ];
+      const theme = document.querySelector(".theme-sample");
+      const swatches = theme.querySelectorAll("button");
+      function renderTheme() {
+        const dict = i18n[currentLang];
+        theme.querySelector(".theme-name").textContent = dict["skin." + theme.dataset.skin];
+        theme.querySelector(".theme-choices").setAttribute("aria-label", dict["skin.preview"]);
+        swatches.forEach(button => {
+          button.title = dict["skin." + button.dataset.skin];
+          button.setAttribute("aria-label", button.title);
+          button.setAttribute("aria-pressed", button.dataset.skin === theme.dataset.skin);
+        });
+      }
+      swatches.forEach(button => button.addEventListener("click", () => {
+        theme.dataset.skin = button.dataset.skin;
+        renderTheme();
+      }));
+
+      const fold = island.querySelector(".fold-island");
+      const timerButton = island.querySelector(".demo-timer");
+      const timerLabel = timerButton.querySelector("text");
+      const timerRing = timerButton.querySelector(".timer-ring");
+      const track = island.querySelector(".track");
+      let autoplay = !reducedMotion.matches;
+      let remaining = 10;
+      const main = { root: island, index: 2 };
+      const shortcuts = { root: quick, index: 1 };
+      const players = [main, shortcuts];
+
+      // Canvas thumbnails use a still frame, including when motion is reduced.
+      const picks = exercises.map((exercise, index) => {
+        const pick = document.createElement("button");
+        pick.type = "button";
+        pick.className = "pick";
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = 64;
+        pick.append(canvas);
+        const image = new Image();
+        image.onload = () => canvas.getContext("2d").drawImage(image, 0, 0, 64, 64);
+        image.src = "assets/" + exercise.file + ".gif";
+        pick.addEventListener("click", () => changeExercise(main, index, true));
+        track.append(pick);
+        return pick;
+      });
+
+      function renderExercise(player) {
+        const {root, index} = player;
+        const exercise = exercises[index];
+        const [name, cue] = exercise[currentLang];
+        const title = root.querySelector(".move-title");
+        title.textContent = name;
+        if (index === 0) title.removeAttribute("data-side");
+        else title.dataset.side = "L";
+        root.querySelector(".quick-title").textContent = name;
+        root.querySelector(".cue").textContent = cue;
+        const image = root.querySelector(".motion");
+        const canvas = root.querySelector(".film canvas");
+        const src = "assets/" + exercise.file + ".gif";
+        const drawStill = () => canvas.getContext("2d").drawImage(image, 0, 0, 180, 180);
+        image.onload = drawStill;
+        if (image.getAttribute("src") !== src) image.src = src;
+        if (image.complete && image.naturalWidth) drawStill();
+
+        if (player === main) {
+          picks.forEach((pick, i) => {
+            pick.hidden = i === index;
+            pick.style.order = i;
+            pick.classList.toggle("past", i < index);
+            pick.title = exercises[i][currentLang][0];
+            pick.setAttribute("aria-label", pick.title);
+          });
+          timerButton.style.order = index;
+        }
+      }
+
+      function refreshDemo() {
+        const state = island.dataset.state;
+        const dict = i18n[currentLang];
+        fold.dataset.label = state === "open" ? "demo.compact" : "demo.open";
+        controls.setAttribute("aria-label", dict["nav.island"]);
+        controls.querySelectorAll("[data-show]").forEach(button => {
+          button.setAttribute("aria-pressed", button.dataset.show === state);
+        });
+        timerButton.dataset.label = autoplay ? "demo.pause" : "demo.play";
+        playback.dataset.label = timerButton.dataset.label;
+        document.querySelectorAll("[data-label]").forEach(button => {
+          button.title = dict[button.dataset.label];
+          button.setAttribute("aria-label", button.title);
+        });
+        document.body.classList.toggle("paused", !autoplay);
+        timerLabel.textContent = formatTime(remaining);
+        timerRing.style.strokeDashoffset = remaining - 1;
+      }
+
+      function formatTime(seconds) {
+        return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, "0")).join(":");
+      }
+
+      function setView(player, state) {
+        player.root.dataset.state = state;
+        if (state === "focus") {
+          player.focusUntil = Date.now() + 300000;
+          player.root.querySelector(".focus-time").textContent = "05:00";
+        }
+        if (player === main) refreshDemo();
+      }
+
+      function changeExercise(player, index, keepCompact = false) {
+        player.index = (index + exercises.length) % exercises.length;
+        renderExercise(player);
+        if (player === main) remaining = 10;
+        setView(player, keepCompact && player.root.dataset.state === "compact" ? "compact" : "open");
+      }
+
+      for (const player of players) {
+        const root = player.root;
+        root.querySelector(".previous").addEventListener("click", () => changeExercise(player, player.index - 1, true));
+        root.querySelector(".next").addEventListener("click", () => changeExercise(player, player.index + 1, true));
+        root.querySelector(".snooze").addEventListener("click", () => {
+          setView(player, "focus");
+          root.querySelector(".resume").focus({preventScroll: true});
+        });
+        root.querySelector(".resume").addEventListener("click", () => {
+          changeExercise(player, player.index);
+          root.querySelector(".snooze").focus({preventScroll: true});
+        });
+      }
+      controls.querySelectorAll("[data-show]").forEach(button => {
+        button.addEventListener("click", () => {
+          if (island.dataset.state === "focus" || island.dataset.state === "closed") remaining = 10;
+          setView(main, button.dataset.show);
+        });
+      });
+      controls.querySelector(".next-move").addEventListener("click", () => changeExercise(main, main.index + 1));
+      fold.addEventListener("click", () => setView(main, island.dataset.state === "open" ? "compact" : "open"));
+      island.querySelector(".dismiss").addEventListener("click", () => {
+        autoplay = false;
+        setView(main, "closed");
+      });
+      function togglePlayback() {
+        if (island.dataset.state === "closed") {
+          autoplay = true;
+          changeExercise(main, main.index);
+        } else autoplay = !autoplay;
+        refreshDemo();
+      }
+      playback.addEventListener("click", togglePlayback);
+      timerButton.addEventListener("click", togglePlayback);
+      reducedMotion.addEventListener("change", () => {
+        autoplay = !reducedMotion.matches;
+        refreshDemo();
+      });
+
+      setInterval(() => {
+        if (document.hidden) return;
+        for (const player of players) {
+          if (player.root.dataset.state !== "focus") continue;
+          const seconds = Math.ceil((player.focusUntil - Date.now()) / 1000);
+          if (seconds <= 0) changeExercise(player, player.index);
+          else player.root.querySelector(".focus-time").textContent = formatTime(seconds);
+        }
+        if (!autoplay || !["open", "compact"].includes(island.dataset.state)) return;
+        remaining--;
+        if (remaining === 0) changeExercise(main, main.index + 1);
+        else if (remaining === 3) setView(main, "compact");
+        else {
+          timerLabel.textContent = formatTime(remaining);
+          timerRing.style.strokeDashoffset = remaining - 1;
+        }
+      }, 1000);
+
+      function syncImages() {
+        document.querySelectorAll("img[data-preview]").forEach(img => {
+          img.src = `assets/${img.dataset.preview}-${currentLang}.png`;
+          if (img.id) img.alt = i18n[currentLang][img.dataset.alt];
+        });
+      }
+
+      const downloadLink = document.querySelector('[data-i18n="nav.cta"]');
+      downloadLink.addEventListener("click", event => {
+        if (downloadLink.getAttribute("href") === "#") event.preventDefault();
+      });
+
+      function applyLang(lang) {
+        currentLang = lang === "en" ? "en" : "zh";
+        document.documentElement.lang = currentLang === "en" ? "en" : "zh-CN";
+        const dict = i18n[currentLang];
+        document.querySelectorAll("[data-i18n]").forEach((el) => {
+          const key = el.getAttribute("data-i18n");
+          if (dict[key] !== undefined) {
+            el.innerHTML = dict[key];
+          }
+        });
+        document.title = currentLang === "en"
+          ? "LoosenBar · Stretch reminders for Mac"
+          : "LoosenBar · Mac 菜单栏拉伸提醒插件";
+
+        document.querySelectorAll("[data-set-lang]").forEach((el) => {
+          const active = el.dataset.setLang === currentLang;
+          el.classList.toggle("active", active);
+          el.setAttribute("aria-pressed", active);
+        });
+        downloadLink.title = downloadLink.getAttribute("href") === "#" ? dict["nav.downloadHint"] : "";
+        syncImages();
+        players.forEach(renderExercise);
+        renderTheme();
+        refreshDemo();
+      }
+
+      document.querySelectorAll("[data-set-lang]").forEach((btn) => {
+        btn.addEventListener("click", () => applyLang(btn.getAttribute("data-set-lang")));
+      });
+
+      // Clickable anchor chips copy the full deep-link URL for App Store Connect submission.
+      document.querySelectorAll("[data-copy-anchor]").forEach((chip) => {
+        chip.addEventListener("click", (event) => {
+          const hash = chip.getAttribute("data-copy-anchor");
+          const fullUrl = `${window.location.href.split("#")[0]}${hash}`;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(fullUrl).then(() => {
+              const original = hash;
+              chip.classList.add("copied");
+              chip.textContent = currentLang === "en" ? `Copied ${original}` : `已复制 ${original}`;
+              setTimeout(() => {
+                chip.classList.remove("copied");
+                chip.textContent = original;
+              }, 1600);
+            }).catch(() => {});
+          }
+          // Still jump smoothly to the anchor
+          const target = document.querySelector(hash);
+          if (target) {
+            event.preventDefault();
+            window.history.replaceState(null, "", hash);
+            target.scrollIntoView();
+          }
+        });
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const paramLang = params.get("lang");
+      applyLang(paramLang === "en" ? "en" : "zh");
+    })();
+  </script>
+</body>
+</html>
