@@ -1101,6 +1101,19 @@
       flex-wrap: wrap;
       gap: 20px;
     }
+    .footer-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px 14px;
+    }
+    .footer-icp {
+      color: var(--muted);
+      text-decoration: none;
+    }
+    .footer-icp:hover {
+      color: var(--ink);
+    }
 
     .footer-links a:hover {
       color: var(--ink);
@@ -1621,15 +1634,11 @@
 
           <div class="doc-card">
             <h3 data-i18n="about.card2.title">有想法？聊聊吧</h3>
-            <p data-i18n="about.card2.body">碰到小毛病，或者有个特别喜欢的拉伸动作想分享，欢迎发邮件或提个 Issue。</p>
+            <p data-i18n="about.card2.body">碰到小毛病，或者有个特别喜欢的拉伸动作想分享，欢迎发邮件联系我们。</p>
             <ul>
               <li>
                 <span data-i18n="about.contact.emailLabel">邮箱</span>
-                <a class="inline-link" href="mailto:support@loosenbar.app">support@loosenbar.app</a>
-              </li>
-              <li>
-                <span data-i18n="about.contact.issuesLabel">问题反馈</span>
-                <a class="inline-link" href="https://github.com/loosenbar/loosenbar/issues" target="_blank" rel="noopener noreferrer">GitHub Issues</a>
+                <a class="inline-link" href="mailto:baojq0482@gmail.com">baojq0482@gmail.com</a>
               </li>
               <li data-i18n="about.contact.tip">
                 想再看一遍新手引导？打开「设置 → 通用 → 首次引导页」就能找到。
@@ -1703,7 +1712,7 @@
           <div class="privacy-clause">
             <h3 data-i18n="privacy.c5.title">5. 政策更新与联系方式</h3>
             <p data-i18n="privacy.c5.body">
-              如果未来版本新增需要网络或系统权限的功能，我们会在更新发布前同步修订本隐私政策，并在页面显著位置标明生效日期。如对隐私保护有任何疑问，请通过 support@loosenbar.app 与我们联系。
+              如果未来版本新增需要网络或系统权限的功能，我们会在更新发布前同步修订本隐私政策，并在页面显著位置标明生效日期。如对隐私保护有任何疑问，请通过 baojq0482@gmail.com 与我们联系。
             </p>
           </div>
 
@@ -1849,7 +1858,10 @@
         <a href="#roadmap" data-i18n="nav.roadmap">版本规划</a>
       </div>
 
-      <span data-i18n="footer.copy">© 2026 LoosenBar. Made for macOS.</span>
+      <div class="footer-meta">
+        <span data-i18n="footer.copy">© 2026 LoosenBar. Made for macOS.</span>
+        <a class="footer-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">粤ICP备2026029962号-1</a>
+      </div>
     </div>
   </footer>
 
@@ -1949,9 +1961,8 @@
           "about.card1.li2": "多屏适配：自动优先锚定带物理刘海的 MacBook 显示器",
           "about.card1.li3": "健康提示：动作演示仅供参考，拉伸时请保持柔和呼吸，如有不适请立即停止",
           "about.card2.title": "有想法？聊聊吧",
-          "about.card2.body": "碰到小毛病，或者有个特别喜欢的拉伸动作想分享，欢迎发邮件或提个 Issue。",
+          "about.card2.body": "碰到小毛病，或者有个特别喜欢的拉伸动作想分享，欢迎发邮件联系我们。",
           "about.contact.emailLabel": "邮箱",
-          "about.contact.issuesLabel": "问题反馈",
           "about.contact.tip": "想再看一遍新手引导？打开「设置 → 通用 → 首次引导页」就能找到。",
           "privacy.eyebrow": "隐私政策",
           "privacy.title": "你的记录，留在你的 Mac 上",
@@ -1970,7 +1981,7 @@
           "privacy.c4.title": "4. macOS 系统权限说明",
           "privacy.c4.body": "• 系统通知（可选）：仅用于在本地发送开始/完成拉伸提醒。<br/>• 开机自启（可选）：通过苹果原生 SMAppService 注册登录项，可随时关闭。<br/>• 显示器状态检测（本地只读）：仅检测屏幕是否锁定、息屏或镜像以自动进入勿扰模式；LoosenBar 绝不请求也不使用录屏、摄像头、麦克风或键盘监听权限。",
           "privacy.c5.title": "5. 政策更新与联系方式",
-          "privacy.c5.body": "如果未来版本新增需要网络或系统权限的功能，我们会在更新发布前同步修订本隐私政策，并在页面显著位置标明生效日期。如对隐私保护有任何疑问，请通过 support@loosenbar.app 与我们联系。",
+          "privacy.c5.body": "如果未来版本新增需要网络或系统权限的功能，我们会在更新发布前同步修订本隐私政策，并在页面显著位置标明生效日期。如对隐私保护有任何疑问，请通过 baojq0482@gmail.com 与我们联系。",
           "privacy.effective": "生效日期：2026 年 12 月 23 日 · 适用版本：LoosenBar 0.11.0 及以上",
           "attr.eyebrow": "动作库与第三方声明",
           "attr.title": "谢谢这些项目和创作者",
@@ -2080,9 +2091,8 @@
           "about.card1.li2": "Multi-display: automatically prefers the notched MacBook display",
           "about.card1.li3": "Wellness notice: demonstrations are for general movement guidance only; stretch gently and stop immediately if you feel pain",
           "about.card2.title": "Have an idea?",
-          "about.card2.body": "Found a bug or have a favorite stretch to share? Send an email or open an issue.",
+          "about.card2.body": "Found a bug or have a favorite stretch to share? Send us an email.",
           "about.contact.emailLabel": "Email",
-          "about.contact.issuesLabel": "Feedback",
           "about.contact.tip": "Tip: Replay onboarding anytime under Settings → General → Welcome Guide, or export / wipe local logs under Settings → Stats.",
           "privacy.eyebrow": "Privacy policy",
           "privacy.title": "Your history stays on your Mac",
@@ -2101,7 +2111,7 @@
           "privacy.c4.title": "4. macOS System Permissions",
           "privacy.c4.body": "• Notifications (optional): used solely to deliver local break start/end reminders.<br/>• Launch at Login (optional): managed via Apple's native SMAppService and toggleable anytime.<br/>• Display State (local read-only): checks screen sleep, lock, or mirroring solely to enable automatic Do Not Disturb. LoosenBar never requests or uses Screen Recording, Camera, Microphone, or Input Monitoring.",
           "privacy.c5.title": "5. Policy Updates & Contact",
-          "privacy.c5.body": "If any future release introduces optional network features or permissions, this Privacy Policy will be updated beforehand with a new effective date. Questions? Contact us at support@loosenbar.app.",
+          "privacy.c5.body": "If any future release introduces optional network features or permissions, this Privacy Policy will be updated beforehand with a new effective date. Questions? Contact us at baojq0482@gmail.com.",
           "privacy.effective": "Effective Date: December 23, 2026 · Applies to LoosenBar 0.11.0 and later",
           "attr.eyebrow": "Exercise Library & Attribution",
           "attr.title": "Thanks to the projects and creators behind LoosenBar",
